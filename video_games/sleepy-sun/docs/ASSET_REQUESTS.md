@@ -10,28 +10,32 @@ stripped project wants, so re-running it cannot resurrect art for a parked game
 — but it **will overwrite** these paths. Once real art is in place, take that
 path out of `KEEP`.
 
+**Style.** Everything is drawn in the **island style** (`tools/island_art.py`,
+and "The island style" in `GAME_DESIGN.md`): bright daylight colours, a dark
+outline on every object, flat cel shading lit from the top-left (a base, one
+highlight band, one shadow band), and ground that is mostly one flat colour
+with a few hand-placed marks. Real art that matches those four rules will sit
+alongside the rest.
+
 **Grain.** What makes a sprite read as pixel art is how often the colour
-changes along a row, not how many colours it has. Riverleap's water had a mean
-run of 20 identical pixels and looked right; the two grounds that looked "too
-realistic" had 2. All three games are now drawn to the same rules -- Riverleap
-was redrawn last, once it was the one out of step. So large layers are drawn as big
-deliberate shapes with a few stamped details, never per-pixel noise, and soft
-edges are dithered in fixed steps rather than airbrushed. The test suites
-measure it (`SoakBase.mean_run()`): ground and shade tiles must reach **10 px**,
-Hush Meadow's grass clumps and cover disc **6 px**. A replacement that fails is
+changes along a row, not how many colours it has. Fine random grain is what a
+camera produces. The test suites measure it (`SoakBase.mean_run()`): ground
+and shade tiles must reach **10 px**, the pads and Hush Meadow's cover disc
+**6 px**, the outlined grass clumps **3.5 px**. A replacement that fails is
 telling you the same thing Neo did.
 
-Palette the placeholders use, if you want real art to sit alongside the rest
-before it is all replaced:
+Palette, if you want real art to sit alongside the rest:
 
 | Role | Hex |
 |---|---|
-| Deep water | `#224C70` |
-| Mid water | `#2E648D` |
-| Foam | `#B0D6E8` |
-| Grass | `#4A7A3C` |
-| Warm light / sun | `#FFD166` |
-| Ink / outline | `#1C1A26` |
+| Water | `#3A9CE2` |
+| Water, light / foam | `#6AC2F4` / `#ECFAFF` |
+| Grass | `#68C44C` |
+| Grass, light / dark | `#96DE62` / `#4AA646` |
+| Sand | `#FADE96` |
+| Leaf (pads) | `#54BE54` |
+| Gold | `#FFCC40` |
+| Ink / outline | `#2E1E34` |
 
 ---
 
@@ -42,27 +46,30 @@ before it is all replaced:
 | `assets/game/wind_leaf/leaf_0..3.png` | 64×52 | 4 | The thing the whole game is about: a lotus pad, seen from above. **Drawn at the size it appears** — scale 1, one texel per game pixel, like everything else in all three games. It was 32×26 drawn at 2×, and its doubled pixels were most of why Riverleap looked like a different game from the other two. **Keep the wedge notch** — it is what gives the pad an orientation, without which the wobble that warns you it is sinking reads as a shimmer rather than as rotation. The four frames are a float cycle; the game also speeds that cycle up while a pad is shaking. Draw them **neutral and flat-on**, no baked shadow and no baked tilt: the tint and the rotation are applied in code. |
 | `assets/game/wind_leaf/leaf_sink_0..2.png` | 64×52 | 3 | The pad going under: flattening and taking on the water's colour. Frame 2 is nearly gone. |
 | `assets/game/wind_leaf/chime.png` | 32×32 | 1 | A hanging river chime, drawn at scale 1 (it was 16×16 at 2×). Should read as metal and as *ringable* from a few feet back; it is the only pickup in the game. |
-| `assets/game/wind_leaf/hornet.png` | 26×20 | 1 | A river hornet, flying **head-on** down the lane at you — the hazard that teaches the jump. Drawn from behind and above so it stays wide and legible while it closes; a side-on insect would be a thin smear. Big, striped and hot amber: it must be told apart from the heron **instantly**, because the two want opposite reactions, so they share no cue — the heron is large, plain and dark. Stripes appear nowhere else in the game. Keep it bright: it has to carry over water that is already dark. **It replaced a driftwood log**, which passed straight over the lily pads — believable neither to look at nor to implement. If you redraw it, keep it airborne; that is what makes the draw order expressible at all.
-| `assets/game/wind_leaf/heron.png` | 28×34 | 1 | The dive. Dark, vertical, airborne — deliberately the opposite read from the log, because jumping does **not** save you from this one and the player has to tell them apart instantly. Only on screen for the 0.22 s of the dive itself. |
+| `assets/game/wind_leaf/hornet.png` | 26×20 | 1 | A river hornet, flying **head-on** down the lane at you — the hazard that teaches the jump. Drawn from behind and above so it stays wide and legible while it closes; a side-on insect would be a thin smear. Big, striped and hot amber: it must be told apart from the heron **instantly**, because the two want opposite reactions, so they share no cue — the heron is large, plain and grey-blue, with no yellow and no stripes. Stripes appear nowhere else in the game. Keep it bright and outlined: the river is bright blue, and the outline is what lifts it off the water. **It replaced a driftwood log**, which passed straight over the lily pads — believable neither to look at nor to implement. If you redraw it, keep it airborne; that is what makes the draw order expressible at all.
+| `assets/game/wind_leaf/heron.png` | 28×34 | 1 | The dive. Pale grey-blue, wings spread, airborne — deliberately the opposite read from the hornet, because jumping does **not** save you from this one and the player has to tell them apart instantly. Only on screen for the 0.22 s of the dive itself. |
 | `assets/game/wind_leaf/dive_shadow.png` | 40×40 | 1 | **The most load-bearing sprite in the game.** Jumping does not clear a dive, so this mark *is* the dodge; if it is not seen in time the hazard is simply unfair. It has failed in both directions: a dark blob was invisible on dark water, and the soft pale ring that replaced it was invisible too, because the river surface is covered in pale horizontal glints at exactly that value. What works: **hot orange-red** (nothing else in the scene uses it — water blue, pads green, log brown), **hard edges with a near-black outline on both sides** so it separates from any background value instead of relying on being lighter, and **reticle ticks** outside the ring — a plain circle on water reads as a ripple, which this game already uses to mean something else. It tightens and pulses over the telegraph. |
 | `assets/game/shared/water.png` | 192×192 | 1 | The river surface. **Must tile seamlessly in both directions** — check the wrap columns and rows, do not eye it. Three rules learned the hard way: no mark may span the full tile (continuous lines read as corrugated metal, not water); there is **no animation frame** here, because an early flipbook shifted the pattern 3px per frame and the whole river teleported four times a second; and it is 192px rather than 64 because 64 meant forty visible repeats across the river. At this size it should carry real current shapes — long soft swirls — not just more speckle. |
 | `assets/game/shared/water_depth.png` | 256×256 | 1 | Slow depth variation under the surface, at **very** low contrast — it is not meant to be seen as a texture at all. Its job is to make two identical surface tiles sit on different shades so the eye stops finding the repeat. **Keep it 256, not 192.** A different tile size from the surface, at a different scroll rate, is the entire anti-repetition mechanism; match them and the grid returns. |
 | `assets/game/shared/water_glints_0..3.png` | 128×128 | 4 | Mostly transparent. Sparse short highlight dashes over the base, each off, dim or bright in a given frame — two fixed alphas, never a fade — and the only animated layer in the river. **The four frames must share identical streak positions and differ only in alpha.** Nothing may translate between frames; that is exactly what makes a flipbook safe here where it was not on the base. |
-| `assets/game/shared/bank_edge.png` | 24×96 | 1 | The waterline, drawn for the LEFT bank (land left, water right; the right bank mirrors it). Grass, a hard earth lip, broken foam, then the bank's shadow on the water, which **steps down to transparency** through an ordered dither so the river shows through. If the water side ends in a colour instead of in transparency, it is a straight cut again. 96 tall so it shares no period with the 128 bank beside it. |
+| `assets/game/shared/bank_edge.png` | 24×96 | 1 | The waterline, drawn for the LEFT bank (land left, water right; the right bank mirrors it). Grass (the bank tile's exact green), a dark grass lip, a strip of sand, one line of white foam, a band of bright shallows at one alpha, then **transparency** so the river shows through. If the water side ends in a colour instead of in transparency, it is a straight cut again. 96 tall so it shares no period with the 128 bank beside it. |
 | `assets/game/shared/ripple.png` | 32×32 | 1 | Expands under a leaf that is about to sink — one of the three redundant warnings, so it has to be legible on its own. |
 
 ## Priority 2 — the player
 
+Nothing is missing any more. The girl is Neo's design — long brown hair with a
+fringe, pink top, red neckerchief, gold medal, blue pleated skirt, brown shoes
+— redrawn in the island style by `player()` in `tools/island_art.py`: idle, a
+four-frame walk and a three-frame jump for every facing, right being the left
+set mirrored. Neo's originals are untouched in `assets/player_sprite/`, and
+`tools/normalize_assets.py` no longer copies them over the new frames.
+
 | Path | Size | Frames | Notes |
 |---|---|---|---|
-| `assets/game/player/idle_up.png` | 32×32 | 1 | **The only genuinely missing player art.** Currently frame 0 of the up-walk held still. Back view, standing — and it is what you look at most, since the character turns upstream between hops. |
-| `assets/game/player/jump_{down,up,left,right}_{0,1,2}.png` | 32×32 | 12 | Crouch, airborne, land — for each facing. **These are derived, not drawn.** `player_jump_frames()` in `tools/make_placeholders.py` cuts the matching `idle_*` frame into bands at the skirt hem and *moves* them; it does not resample, because at this size the legs are four pixels tall and scaling dissolves them. That is exactly what the first attempt did, and the character read as a legless smear. Two rules if you redraw the player: the legs must stay **visible below the skirt** in the airborne frame (hiding them behind it is what broke it), and the skirt should lift — at 32×32 the skirt is most of the silhouette, so a flaring hem sells the jump where moving the legs cannot. Regenerate these rather than hand-editing them. |
-| `assets/game/player/walk_left_0..3.png` | 32×32 | 4 | **Not a mirror of the right-facing set, and missing its stride** — the legs stay together in all four frames while `walk_right_*` strides in three. The jump works around this by posing from the right set and mirroring it, so nothing is broken; but until these are redrawn, left-facing *walking* would look wrong in any future game that uses it. |
+| `assets/game/player/{idle,walk,jump}_*.png` | 24×40 | 33 | Drawn at **scale 1** — she used to be 32×32 at 1.5×, so her pixels were half again everyone else's. Keep the canvas and keep the soles on **row 39**: `src/core/player.tscn` offsets the sprite so that row sits on the node origin. In the airborne jump frame the legs must stay **visible below the skirt** and the hem should lift; hiding the legs is what made an early jump read as a legless smear. |
 
-The jump is **posed in code**, not drawn: squash, stretch, lean, and a landing
-squash applied to the walk frames. No jump sprites are needed. If you redraw the
-player, keep the 32 × 32 canvas with the feet on the bottom edge — the 1.5×
-scale is applied in `src/core/player.tscn`, not baked into the art.
+The jump is also **posed in code** — squash, stretch, lean and a landing
+squash on top of the drawn frames, all relative to the scene's scale.
 
 ## Priority 2.5 — Acorn Storm
 

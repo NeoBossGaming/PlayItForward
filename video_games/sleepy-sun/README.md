@@ -111,7 +111,9 @@ License; the licence files ship beside them in `assets/game/fonts/`.
 - [`docs/ASSET_REQUESTS.md`](docs/ASSET_REQUESTS.md) — the art still to draw,
   with exact sizes. Everything on that list ships as a placeholder today.
 
-**Art pipeline** — `tools/normalize_assets.py` recovers true-resolution copies
-from hugely upscaled hand-drawn exports; `tools/make_placeholders.py` fills the
-gaps. Both need `pillow`; their outputs are committed, so neither is needed just
-to open the project.
+**Art pipeline** — `tools/make_placeholders.py` draws every sprite, and its
+last step, `tools/island_art.py`, redraws all of them (the player included) in
+the bright, outlined 16-bit style the games use now.
+`tools/normalize_assets.py` recovers true-resolution copies from hugely
+upscaled hand-drawn exports. All need `pillow`; their outputs are committed, so
+none is needed just to open the project.

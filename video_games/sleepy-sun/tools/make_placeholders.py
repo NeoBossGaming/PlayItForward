@@ -82,6 +82,10 @@ def canvas(w: int, h: int, fill=CLEAR) -> tuple[Image.Image, ImageDraw.ImageDraw
 KEEP = {
     "player/idle_down.png", "player/idle_left.png", "player/idle_right.png",
     "player/idle_up.png",
+    # The walk used to come from tools/normalize_assets.py (Neo's hand-drawn
+    # frames); the island-style girl draws it here with everything else.
+    *(f"player/walk_{d}_{i}.png"
+      for d in ("down", "up", "left", "right") for i in range(4)),
     "ui/stick.png", "ui/button.png", "ui/arrow.png",
     # --- Acorn Storm ---
     "acorn_storm/acorn.png", "acorn_storm/sunfruit.png",
@@ -91,7 +95,7 @@ KEEP = {
     "acorn_storm/canopy.png", "acorn_storm/burst.png",
     "acorn_storm/prize.png", "wind_leaf/chime_gold.png", "decor/spark.png",
     "ui/icon_leaf.png",
-    # Jump poses, derived from the idle frames -- see player_jump_frames().
+    # Jump poses -- drawn by island_art.player() since the restyle.
     *(f"player/jump_{d}_{i}.png"
       for d in ("down", "up", "left", "right") for i in (0, 1, 2)),
     "shared/water.png", "shared/water_depth.png", "shared/bank_edge.png",
@@ -2552,13 +2556,19 @@ def main() -> None:
     lotus_pads(); chime(); hazards()
     village_tiles(); tree(); treeline()
     ui_bits(); hud_icons(); heart_segments(); alarm_frame(); vignette(); scrim()
-    player_jump_frames(); control_pictograms(); acorn_storm_art()
+    control_pictograms(); acorn_storm_art()
     golden_prize(); hush_meadow_art()
     acorn_storm_ground(); hush_meadow_ground()
     decor_motes(); decor_props()
     # Last of all, because it overwrites what the first Riverleap functions
     # drew -- decor_props() included, which draws the reeds, foam and streak.
     riverleap_art()
+    # And after THAT, the island style redraws every sprite above, the player
+    # included -- see tools/island_art.py. player_jump_frames() is no longer
+    # called: it derived jumps from Neo's 32x32 idle frames, and the girl is
+    # now drawn whole, jumps and all, in the new style.
+    import island_art
+    island_art.draw_all(save)
     made = sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob("*.png"))
     print(f"assets/game now holds {len(made)} sprites")
 

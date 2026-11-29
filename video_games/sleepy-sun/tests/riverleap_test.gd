@@ -91,6 +91,7 @@ func _ready() -> void:
 	await _test_a_run_must_end()
 	await _test_drowning_is_not_escapable()
 	await _test_mashing_tires_you()
+	await _test_she_rides_her_pad()
 	await _test_how_hard_it_is()
 	await _test_the_river_comes_for_you()
 	await _test_your_own_pad_is_always_leavable()
@@ -1094,6 +1095,9 @@ func _test_mashing_tires_you() -> void:
 		elif clock > 4.0:
 			tired += Vector2(up, 1.0)
 	_send(&"act", false)
+	var bar := game.get_node("HUD/Root/Stamina") as CanvasItem
+	_check(not bar.visible,
+			"a fatigue bar is showing -- fatigue is a hidden just-in-case")
 	game.free()
 	await _frames(2)
 
@@ -1158,6 +1162,44 @@ func _test_the_art_matches_the_other_games() -> void:
 		_check((chimes[-1] as Node2D).scale == Vector2.ONE,
 				"a chime is drawn at scale %s, not one texel per game pixel"
 				% (chimes[-1] as Node2D).scale)
+	game.free()
+	await _frames(2)
+
+
+## A pad afloat bobs on the swell, and she is standing on it. She used to stay
+## still while it moved under her, so she hung in the air above a pad that was
+## bobbing on its own. Sampled over a second on a calm pad: she must move by as
+## much as it does, frame for frame.
+func _test_she_rides_her_pad() -> void:
+	var game := (load(SCENE) as PackedScene).instantiate() as MiniGame
+	add_child(game)
+	await _frames(3)
+	game.begin()
+	var pad: RiverLeaf = (game.get("_leaves") as Array)[int(game.get("_lane"))]
+	var player: TopDownPlayer = game.get("_player")
+	var worst := 0.0
+	var low := INF
+	var high := -INF
+	var clock := 0.0
+	while clock < 1.2:
+		# Held in the launch, where nothing sinks, so the pad stays afloat.
+		game.elapsed = minf(game.elapsed, LAUNCH_OVER * 0.5)
+		await _frames(1)
+		clock += get_process_delta_time()
+		var bob := pad.float_offset()
+		# From the fifth of a second on: the first frames are before she has
+		# been put on the swell even once.
+		if clock < 0.2:
+			continue
+		low = minf(low, bob.y)
+		high = maxf(high, bob.y)
+		worst = maxf(worst, player.anim.position.distance_to(bob))
+	print("  riding      pad bobbed %.1fpx, she was never more than %.2fpx off it"
+			% [high - low, worst])
+	_check(high - low > 1.0, "the pad never bobbed, so there was nothing to ride")
+	_check(worst < 0.6,
+			"she was %.1fpx off the pad she was standing on -- it is bobbing "
+			% worst + "under her while she hangs still")
 	game.free()
 	await _frames(2)
 

@@ -47,6 +47,11 @@ const DRAWN_SCALE := 1.0
 const SUNK_SCALE := 0.6
 
 
+## How far through the swell this pad has ridden, in radians. See
+## _ride_the_swell().
+var _swell: float = 0.0
+
+
 func _ready() -> void:
 	_shake_seed = randf() * TAU
 	_ripple.modulate.a = 0.0
@@ -70,6 +75,7 @@ func _process(delta: float) -> void:
 		State.RISING:
 			_process_rising()
 		State.STABLE:
+			_swell += delta * wave_speed
 			_ride_the_swell()
 
 
@@ -77,10 +83,21 @@ func _process(delta: float) -> void:
 ## all on one phase -- so when the five lanes are given phases a fifth of a
 ## cycle apart, the swell visibly travels across the river.
 func _ride_the_swell() -> void:
-	var t := wave_phase + Time.get_ticks_msec() / 1000.0 * wave_speed
+	# Accumulated in game time. It was wave_phase + wall clock x wave_speed,
+	# which ran at full speed through the debug slow-motion and jumped every
+	# time the game raised wave_speed -- a jump proportional to how long the
+	# process had been running, since the clock was multiplied by the change.
+	var t := wave_phase + _swell
 	_sprite.position.y = sin(t) * 3.0
 	_sprite.position.x = sin(t * 0.5) * 1.4
 	_sprite.rotation = sin(t + 0.6) * 0.05
+
+
+## Where the swell has carried the pad's art right now, so whoever is standing
+## on it can ride the same few pixels. Zero once it is doing anything but
+## floating -- the shake has its own, deliberately different, sympathy.
+func float_offset() -> Vector2:
+	return _sprite.position if state == State.STABLE else Vector2.ZERO
 
 
 ## The pad coming apart under you. This is the only thing the game ever asks

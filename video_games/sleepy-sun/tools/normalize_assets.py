@@ -33,22 +33,18 @@ SRC = ROOT / "assets"
 OUT = SRC / "game"
 
 # source -> destination, relative to assets/
+#
+# The player is NOT copied any more. Her frames are drawn in the island style
+# by tools/island_art.py (via make_placeholders.py), from Neo's design here in
+# assets/player_sprite/ -- same hair, top, neckerchief, medal, skirt and shoes
+# -- and copying the originals over them would undo the restyle. The originals
+# stay untouched as the reference.
 COPIES: list[tuple[str, str]] = [
-    ("player_sprite/player_idle/player_idle_down.png", "player/idle_down.png"),
-    ("player_sprite/player_idle/player_idle_left.png", "player/idle_left.png"),
-    ("player_sprite/player_idle/player_idle_right.png", "player/idle_right.png"),
     ("wind_leaf_game/leaf.png", "wind_leaf/leaf.png"),
     ("fishing_game/fish_1.png", "fishing/fish_1.png"),
     ("fishing_game/fish_2.png", "fishing/fish_2.png"),
     ("fishing_game/plastic_bottle.png", "fishing/plastic.png"),
 ]
-for i in range(1, 5):
-    COPIES.append((f"player_sprite/player_walking_down/player_walk_down_{i}.png",
-                   f"player/walk_down_{i - 1}.png"))
-for direction in ("left", "right", "up"):
-    for i in range(4):
-        COPIES.append((f"player_sprite/player_walking_{direction}/pixil-frame-{i}.png",
-                       f"player/walk_{direction}_{i}.png"))
 for i in range(1, 9):
     COPIES.append((f"ordering_game/stage_door/stage_door_{i}.png", f"cave/door_{i}.png"))
 for i in range(1, 6):
@@ -102,14 +98,6 @@ def normalize(src: Path, dst: Path) -> str:
     return f"{src.name:34s} {img.size[0]}x{img.size[1]} /{block} -> {small.size[0]}x{small.size[1]}"
 
 
-def derive_idle_up() -> str:
-    """No back-facing idle was drawn; hold frame 0 of the up walk cycle instead."""
-    walk_up = OUT / "player/walk_up_0.png"
-    idle_up = OUT / "player/idle_up.png"
-    shutil.copyfile(walk_up, idle_up)
-    return "idle_up.png derived from walk_up_0.png (placeholder - see ASSET_REQUESTS.md)"
-
-
 def main() -> None:
     print(f"normalizing into {OUT.relative_to(ROOT)}/")
     missing = []
@@ -119,7 +107,6 @@ def main() -> None:
             missing.append(rel_src)
             continue
         print("  " + normalize(src, OUT / rel_dst))
-    print("  " + derive_idle_up())
 
     for folder in GDIGNORE_DIRS:
         marker = SRC / folder / ".gdignore"

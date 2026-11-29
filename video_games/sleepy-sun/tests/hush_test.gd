@@ -292,11 +292,20 @@ func _test_the_launch_is_quiet() -> void:
 ## levels -- the grain of a photograph -- and every check passed, because
 ## nothing was asking. Riverleap's first water, the reference, was 20. A clump or a
 ## cover disc is small and has an outline, so it is held to less than a tile.
+##
+## The clumps' floor came down from 6 to 3.5 with the island restyle, and not to
+## let anything through. A run is broken by every change of tone, and an
+## outlined, cel-shaded sprite pays at least six per row by construction --
+## outside, line, lit, base, shadow, line, outside -- so a 28px-wide clump tops
+## out near 4.5 however cleanly it is drawn. 6 was set for the old clumps, which
+## had no outline. 3.5 is still nearly double the 1.7-2.0 of the noise this
+## check exists to catch, and the first island clump (nine separately outlined
+## blades, 2.0) failed it as it should have.
 func _test_the_art_is_pixel_art() -> void:
 	_check_grain("res://assets/game/hush_meadow/meadow.png", 10.0)
 	_check_grain("res://assets/game/hush_meadow/meadow_shade.png", 10.0)
 	for i in 3:
-		_check_grain("res://assets/game/hush_meadow/grass_%d.png" % i, 6.0)
+		_check_grain("res://assets/game/hush_meadow/grass_%d.png" % i, 3.5)
 	_check_grain("res://assets/game/hush_meadow/grass_cover.png", 6.0)
 
 

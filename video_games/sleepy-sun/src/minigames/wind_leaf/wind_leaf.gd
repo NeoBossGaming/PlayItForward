@@ -710,13 +710,11 @@ func tiredness() -> float:
 func _tick_fatigue(delta: float) -> void:
 	if not _airborne:
 		_fatigue = maxf(_fatigue - FATIGUE_RECOVER * delta, 0.0)
-	# The bar only comes up once there is something to see. A meter that sits
-	# full for an entire normal run teaches a resource the player never has to
-	# think about; this one appears the moment the button is being leaned on.
-	if _fatigue > 0.05:
-		_hud.set_stamina(1.0 - _fatigue, tiredness() > 0.0)
-	else:
-		_hud.hide_stamina()
+	# No bar. Fatigue is a just-in-case against mashing, not a resource to
+	# manage -- Neo: "keep the fatigue thingy hidden, that's just a just in
+	# case". An honest player never reaches the point where it does anything,
+	# so a meter would only teach them to worry about something that is not
+	# there. A masher finds out from the jump itself, which visibly shrinks.
 
 
 func _tire(amount: float) -> void:
@@ -816,7 +814,12 @@ func _tick_sympathy() -> void:
 	var pad := _leaves[_lane]
 	var amount := pad.shake_amount()
 	if amount <= 0.0:
-		_player.anim.position = Vector2.ZERO
+		# Afloat, the pad bobs on the swell -- three pixels up and down, one
+		# and a half side to side -- and she is standing on it, so she rides
+		# exactly that. Left still, the pad moved under a girl hanging in the
+		# air above it; Neo: "the player should follow the subtle movement of
+		# the pads too".
+		_player.anim.position = pad.float_offset()
 		return
 	# Her own footing, not a copy of the pad's motion: smaller, and lagging it,
 	# because she is being moved BY the thing rather than moving with it.

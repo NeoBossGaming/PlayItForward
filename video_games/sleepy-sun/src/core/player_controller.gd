@@ -49,9 +49,9 @@ const DIRECTIONS := {
 ## standing still. For a while the fix was a POSE -- one paused walk frame,
 ## mirrored -- because there were no drawn jump frames.
 ##
-## There are now: `jump_<facing>_0..2`, crouch / airborne / land, derived from
-## the idle art so they keep the hand-drawn palette (see player_jump_frames()
-## in tools/make_placeholders.py). The code-side squash, stretch and lean stay,
+## There are now: `jump_<facing>_0..2`, crouch / airborne / land, drawn with the
+## rest of the girl in tools/island_art.py. The code-side squash, stretch and
+## lean stay,
 ## because three frames alone cannot carry a quarter-second arc -- the frames
 ## give the pose, the scaling gives the weight. The landing squash is still the
 ## part that sells it.
@@ -94,8 +94,9 @@ var _landing_timer: float = 0.0
 
 func _ready() -> void:
 	stamina = max_stamina
-	# The sprite is authored at 1.5x, so every squash and stretch is relative to
-	# whatever the scene set rather than to 1.
+	# Every squash and stretch is relative to whatever scale the scene set, not
+	# to 1. It is 1 since the island restyle drew her at the size she is shown;
+	# it was 1.5 before, and nothing here had to change when it moved.
 	_rest_scale = anim.scale
 	_rest_shadow = shadow.scale
 

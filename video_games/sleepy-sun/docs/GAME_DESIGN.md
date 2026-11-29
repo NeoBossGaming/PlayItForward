@@ -53,7 +53,7 @@ cutscene with nothing on either side of it is just a delay.
 | Texture filter | **Nearest** (project-wide) | it is pixel art |
 | Renderer | GL Compatibility | what a Pi 4/5 can drive |
 | Engine | **Godot 4.7** | and the tests must run on it, not on whatever is handy |
-| Player sprite | **1.5×** (≈18 × 43 px) | ~3.8 % of screen width at 480 wide |
+| Player sprite | **1×** (24 × 40 canvas, the girl ≈20 × 32 px) | ~4 % of screen width at 480 wide; one texel is one game pixel, like every other sprite |
 
 The resolution drop was the second attempt at making the player read. Scaling
 the sprite alone did nothing, because a bigger character on a 640px field still
@@ -71,8 +71,17 @@ unreadable below 11 px, which is a hard floor. All text goes through
 `tools/normalize_assets.py` recovers true-resolution copies from hugely
 upscaled hand-drawn exports. `tools/make_placeholders.py` fills the gaps; its
 `KEEP` set lists exactly which sprites the stripped project wants, so re-running
-it cannot resurrect art for a parked game. Both scripts' outputs are committed,
-so opening the project needs no build step.
+it cannot resurrect art for a parked game. Its last step is
+`tools/island_art.py`, which redraws **every** sprite in the current style (see
+"The island style" in §5) — the earlier drawing functions still run first and
+are kept as the record. Both scripts' outputs are committed, so opening the
+project needs no build step.
+
+The player is the one exception to "normalize copies, placeholders fill gaps":
+`normalize_assets.py` no longer copies Neo's original player frames, because
+copying them would undo the restyle. They stay untouched in
+`assets/player_sprite/` as the design reference the island-style girl is drawn
+from.
 
 Several sprites in one game are drawn from **one random stream**, in order. A
 redrawn sprite that takes a different number of draws re-randomises every
@@ -310,6 +319,74 @@ learned (the notch, top-left light, a float that only breathes) and lost the
 saturated gloss for the meadow's muted greens. `riverleap_art()` runs last in
 the generator and overwrites only these files; the originals still run, so
 the sprites that were not redrawn — hornet, heron, treeline — are untouched.
+
+### The island style
+
+Then Neo, on all three: *"its beautiful but it looks too AI. My artstyle is
+from the google island games so make it similar to that."* The reference is
+the 16-bit JRPG look of Google's Doodle Champion Island Games. What read as
+"AI" was not any one sprite but the method: every large layer was a noise
+field cut into zones, every sprite was shaded by formula, and the palette was
+dark and muddy enough that nothing could look wrong. Fine, even, and anonymous.
+
+`tools/island_art.py` redraws every sprite, borrowing that look's broad
+**traits** and nothing else — no sprite, character or place from it:
+
+- **Bright daylight.** Grass is green, water is turquoise-blue, sand is sand.
+- **An outline on everything.** Characters, pickups and hazards share one
+  near-black ink, so anything you interact with stands out from the ground;
+  scenery is lined in a darker shade of itself.
+- **Flat cel shading.** A base, one highlight band on the top-left, one shadow
+  band opposite — `cel()` derives both from any silhouette. No gradients, no
+  dither, no noise.
+- **Mostly empty ground.** One flat colour, a few large patches a shade off,
+  and a handful of hand-typed marks (a tuft, a flower, a wave curl) dotted on
+  a **jittered grid**, one per cell: spread evenly, never lined up. The
+  two-period anti-tiling rule is unchanged.
+- **Chibi characters,** typed as pixel grids and assembled from parts, then
+  outlined after assembly, so an arm over the shirt or the skirt over the legs
+  gets its inner line for free.
+
+This supersedes "ordered dither" above: in flat colour a layer gets **one**
+alpha, never steps. Sizes are unchanged, because the games, their hit areas
+and their tests were tuned against these canvases — except the player, below.
+
+**The girl** is Neo's design kept exactly — long brown hair with a fringe, pink
+top, red neckerchief, gold medal, blue pleated skirt, brown shoes — redrawn as
+a chibi with an outline, at **scale 1**. She was a 32×32 sprite shown at 1.5×,
+so her pixels were half again the size of everyone else's. She is now a 24×40
+canvas with her soles on row 39 and the sprite offset so they sit on the node
+origin. Idle, a four-frame walk and a three-frame jump (crouch, airborne with
+the hem up, land) are drawn for every facing, and right is the left set
+mirrored, so the two side sets can no longer disagree the way Neo's originals
+did.
+
+What the pictures caught that no number would have:
+
+- **A dark cloud shadow looks like cover.** Hush Meadow's drifting shade layer
+  was first drawn as dark pools, and on the bright meadow they were the same
+  dark oval as the cover under each clump — somewhere to hide that is not.
+  The meadow's drifting layer is sunlit patches now, lighter than the ground;
+  the cover disc is the only dark oval it has.
+- **Distinct features tile in plain sight.** Two dirt patches on Acorn Storm's
+  160 px clearing repeated three times across the screen in a visible grid.
+  Anything that distinct belongs on a prop, not on a tile.
+- **A flat vignette is a hard ring.** The old one darkened through 150 alpha
+  levels; in flat colour it can only be a band, and it read as an oval frame
+  drawn round the field. Daylight does not darken at the corners, so the HUD
+  vignette is empty.
+- **Nine outlined blades are a thicket.** The first tall-grass clump outlined
+  every blade and measured a mean run of 2.0 — noise level — on the sprite the
+  player most needs to find at a glance. It is one mound with a jagged crown
+  now, which also reads more like 16-bit grass.
+
+The grain floors for tiles (10 px) and pads (6 px) are unchanged and the new
+art clears them easily — flat colour is the opposite of grain. The **clump**
+floor came down from 6 to **3.5**: a run is broken by every change of tone, and
+an outlined, cel-shaded sprite pays about six per row by construction (outside,
+line, lit, base, shadow, line, outside), so a 28 px clump tops out near 4.5
+however cleanly it is drawn. 3.5 is still nearly double the 1.7–2.0 of the
+noise the check was written to catch, and the nine-blade clump failed it.
 
 ### Speed is sold with the camera, not with shake
 
@@ -729,9 +806,10 @@ the jump gets lower and shorter and the beat before the next one stretches,
 from 0.10 s toward 0.45 s. A masher is past it in under two seconds and ends
 up in the air **36 %** of the time. It never locks out — a tired jump is
 still a jump, because a dead button while a hornet comes down reads as the game
-cheating. The arc visibly shrinks, and a bar appears under the hearts the
-moment fatigue is above nothing (the HUD moves its stamina bar there whenever a
-game shows lives; at its usual spot it ran through the heart plate).
+cheating. The arc visibly shrinks, and that is the only sign: there is **no
+bar**. Neo: *"Keep the fatigue thingy hidden thats just a just incase."* It is
+a guard against mashing, not something an honest player should ever have to
+watch, and the suite asserts the stamina bar stays hidden in Riverleap.
 
 Two things the measurement decided rather than the first guess:
 
@@ -942,14 +1020,15 @@ top with a marker riding the fill.
 
 ### The hop has a pose
 
-There are no drawn jump frames, and inventing some would not match the
-hand-drawn set, so the jump is **posed procedurally** in
+The jump has drawn frames — crouch, airborne, land, per facing, drawn with the
+rest of the girl in the island style — and is also **posed** in
 `src/core/player_controller.gd` — `start_jump()`, `set_jump_progress()`,
 `land()`, `cancel_jump()`. It lives on the shared controller, not in Riverleap,
 so any later game that jumps gets the same weight:
 
-- the walk clip paused on a mid-stride frame, because a tucked, legs-apart pose
-  reads as airborne where a looping walk reads as running on the spot;
+- the jump clip held on the frame that matches the arc, because a tucked,
+  hem-up pose reads as airborne where a looping walk reads as running on the
+  spot;
 - stretched while climbing and while dropping, neutral at the apex, which is
   where a real body is least deformed;
 - a lean into the direction of travel, peaking at the apex;
@@ -959,11 +1038,10 @@ so any later game that jumps gets the same weight:
   sells the weight**, and it is the one to protect if anything here is tuned;
 - a few warm motes kicked up at the feet on take-off and landing.
 
-It always poses from **one clip, mirrored** (`walk_right` frame 1, with
-`flip_h`). The two side walk sets are not mirrors of each other: `walk_right_*`
-strides in three of its four frames and `walk_left_*` keeps the legs together
-in all four. Posing from `walk_<facing>` therefore gave a stride hopping one
-way and none hopping the other, which is exactly what it looked like.
+Before there were jump frames it posed from **one walk clip, mirrored**,
+because Neo's two side walk sets were not mirrors of each other and posing
+from each gave a stride hopping one way and none hopping the other. The island
+redraw makes the right set the left set mirrored, so that cannot recur.
 
 The arc went from 11 px to 18 px at the same time. At 11 the hop was a slide
 with a shadow: a quarter of a second is not long enough for a pose to register
@@ -980,8 +1058,11 @@ with the shake, sink and rise all scaled relative to it. They were 32×26 at 2×
 until the art pass in §5, when their doubled pixels turned out to be most of
 why Riverleap looked like a different game from the other two.
 
-`wind_leaf/leaf_*.png` is a lotus pad: a foreshortened disc with a wedge notch
-and veins radiating from it. The notch is mechanical, not decorative — it gives
+`wind_leaf/leaf_*.png` is a cartoon lily pad: a flat green oval with a wedge
+notch, an outline, a light crescent top-left, a shadow crescent bottom-right
+and a cartoon shine. It used to have radial veins and a breathing rim
+highlight; Neo: *"the pads look weird ... it looks kinda too realistic for
+this game."* The notch is mechanical, not decorative — it gives
 the pad an orientation, so the wobble that warns you it is about to sink reads
 as rotation instead of as a shimmer. Four float frames carry a highlight round
 the rim; three sink frames tip it under. Pads start on a random frame, because
@@ -993,6 +1074,15 @@ its neighbours, so the bob reads as a single swell crossing the river rather
 than five pads twitching on their own timers -- which is what a random phase
 gave. The soak suite asserts the phases stay distinct and that they show up as
 real spread in where the pads sit.
+
+**And she rides it.** Neo: *"the player should follow the subtle movement of
+the pads too."* While she stands on a pad her sprite takes the pad's bob, sway
+and all, so she floats with it instead of hanging still while it moves under
+her. The swell is accumulated in **game time** now: it used to read the wall
+clock, which barely advances in the unthrottled test runs (so the suite saw a
+pad that never moved) and would have jumped phase under slow motion. The suite
+holds her on a pad and asserts the pad really bobs and she never strays more
+than 0.6 px from it.
 
 **The glint does not travel.** It used to walk around the rim across the four
 frames, which at 4 fps is a full lap a second: a loading spinner, and that is
