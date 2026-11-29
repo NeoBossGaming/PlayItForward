@@ -104,7 +104,7 @@ func _ready() -> void:
 ## The two layers that fill the screen must not drift back to noise. Both
 ## shipped at a mean run of 2 px -- thousands of single-pixel random strokes --
 ## and every check passed, because nothing was asking; Neo had to say it looked
-## "too realistic for a 2d pixel game". Riverleap's water, the reference, is
+## "too realistic for a 2d pixel game". Riverleap's first water, the reference, was
 ## 20. Measured by SoakBase.mean_run(); see make_placeholders.py for the rules
 ## that get the number up.
 func _test_the_art_is_pixel_art() -> void:

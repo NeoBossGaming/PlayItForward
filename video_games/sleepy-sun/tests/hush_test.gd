@@ -290,7 +290,7 @@ func _test_the_launch_is_quiet() -> void:
 ## The layers that fill the screen must not drift back to noise. The meadow
 ## shipped at a mean run of 1.8 px and the cover disc at 1.7 through 208 alpha
 ## levels -- the grain of a photograph -- and every check passed, because
-## nothing was asking. Riverleap's water, the reference, is 20. A clump or a
+## nothing was asking. Riverleap's first water, the reference, was 20. A clump or a
 ## cover disc is small and has an outline, so it is held to less than a tile.
 func _test_the_art_is_pixel_art() -> void:
 	_check_grain("res://assets/game/hush_meadow/meadow.png", 10.0)

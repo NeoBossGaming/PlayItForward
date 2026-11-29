@@ -94,6 +94,7 @@ func _ready() -> void:
 	await _test_how_hard_it_is()
 	await _test_the_river_comes_for_you()
 	await _test_your_own_pad_is_always_leavable()
+	await _test_the_art_matches_the_other_games()
 
 	get_tree().quit(report("RIVERLEAP"))
 
@@ -1115,6 +1116,50 @@ func _test_mashing_tires_you() -> void:
 	_check(spent > free_at,
 			"seven seconds of mashing never took fatigue past %.2f, under the "
 			% spent + "%.2f where it starts to bite" % free_at)
+
+
+## Riverleap was the reference the other two games were redrawn against, and
+## by the time they had been it was the one out of step: an airbrushed depth
+## layer, a bank of single-pixel speckle, and pads and chimes drawn at 2x --
+## the only things in three games whose pixels were twice everyone else's.
+## Neo saw it at a glance. These hold the redraw: the same grain floors as the
+## other suites, and one texel per game pixel for what floats on the river.
+func _test_the_art_matches_the_other_games() -> void:
+	_check_grain("res://assets/game/shared/water.png", 10.0)
+	_check_grain("res://assets/game/shared/water_depth.png", 10.0)
+	_check_grain("res://assets/game/village/ground_0.png", 10.0)
+	_check_grain("res://assets/game/wind_leaf/leaf_0.png", 6.0)
+	# The speckled bank scraped past its grain floor at 10.1 -- grain was not
+	# what was wrong with it. Its height was: a 32px tile scrolling down the
+	# bank repeats eight times on screen, a grid however good the tile.
+	var bank: Vector2 = (load("res://assets/game/village/ground_0.png")
+			as Texture2D).get_size()
+	_check(bank.y >= 96.0,
+			"the bank tile is %d px tall, so it repeats %d times on screen as "
+			% [int(bank.y), int(ceil(270.0 / bank.y))] + "it scrolls")
+
+	var leaf := (load("res://src/minigames/wind_leaf/leaf.tscn") as PackedScene) \
+			.instantiate() as Node2D
+	add_child(leaf)
+	await _frames(1)
+	var sprite := leaf.get_node("Sprite") as Node2D
+	_check(sprite.scale == Vector2.ONE,
+			"a pad is drawn at scale %s -- its pixels are not the size of "
+			% sprite.scale + "everyone else's, which is the mismatch Neo saw")
+	leaf.free()
+
+	var game := (load(SCENE) as PackedScene).instantiate() as MiniGame
+	add_child(game)
+	await _frames(2)
+	game.call("_spawn_chime")
+	var chimes: Array = game.get_node("Chimes").get_children()
+	_check(not chimes.is_empty(), "no chime spawned to measure")
+	if not chimes.is_empty():
+		_check((chimes[-1] as Node2D).scale == Vector2.ONE,
+				"a chime is drawn at scale %s, not one texel per game pixel"
+				% (chimes[-1] as Node2D).scale)
+	game.free()
+	await _frames(2)
 
 
 # --- the bot -----------------------------------------------------------------

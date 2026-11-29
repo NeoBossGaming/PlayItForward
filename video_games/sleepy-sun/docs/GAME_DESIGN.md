@@ -283,6 +283,34 @@ run after stamping erased every tuft's tips to dots, and five-pixel cross
 flowers sprinkled Hush Meadow with small copies of the dew mote — the one cross
 on that ground that is supposed to mean something.
 
+**Then Riverleap, the reference, became the odd one out.** Once the other two
+were redrawn Neo saw it at once: *"You see how there's such a different art
+style in the 2nd and 3rd game with the first? I think you should modify the
+first one too."* Its water had always passed the grain test (20 px). What did
+not match was everything around it:
+
+- **Airbrushed alpha.** The depth layer faded through 64 alpha levels, the
+  glints through 75, the bank edge through 61, the bank tree's shadow was a
+  blur. The new rule is two fixed steps and an ordered dither.
+- **Speckle.** The bank was a 32 px tile of single random pixels — which
+  scraped past the grain floor at 10.1, so the number alone would not have
+  caught it. Its real fault was its height: a 32 px tile scrolling down the
+  bank repeats eight times on screen. It is 32×128 now, zones and tufts like
+  the clearing, and the suite asserts the height.
+- **A different pixel.** The lily pads were 32×26 drawn at **2×**, and the
+  chimes 16×16 at 2× — the only things in three games whose pixels were twice
+  the size of everyone else's. A screen of mixed pixel sizes reads as two
+  styles even when every sprite is clean. Both are drawn at the size they
+  appear now (64×52, 32×32), at scale 1, and the suite asserts that too.
+
+The water itself went from 243 blobs and 198 streaks to three close blues and
+a sparse scatter of wave marks — the river had texture everywhere, and so
+nowhere for the eye to rest. The pads kept every lesson their first version
+learned (the notch, top-left light, a float that only breathes) and lost the
+saturated gloss for the meadow's muted greens. `riverleap_art()` runs last in
+the generator and overwrites only these files; the originals still run, so
+the sprites that were not redrawn — hornet, heron, treeline — are untouched.
+
 ### Speed is sold with the camera, not with shake
 
 `GameCamera` pushes **in** as pressure rises and kicks briefly when something
@@ -946,6 +974,11 @@ which read as having stopped caring about the far bank. Half a second after the
 last hop they turn back upstream.
 
 ### The pads
+
+They are drawn at the size they appear: 64×52, `DRAWN_SCALE` 1.0 in `leaf.gd`,
+with the shake, sink and rise all scaled relative to it. They were 32×26 at 2×
+until the art pass in §5, when their doubled pixels turned out to be most of
+why Riverleap looked like a different game from the other two.
 
 `wind_leaf/leaf_*.png` is a lotus pad: a foreshortened disc with a wedge notch
 and veins radiating from it. The notch is mechanical, not decorative — it gives

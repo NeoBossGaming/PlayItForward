@@ -38,12 +38,19 @@ var _respawn_delay: float = 2.2
 ## colour shift and the ripple -- redundant on purpose, because this is the
 ## only thing the game ever asks the player to read in a hurry.
 const SHAKE_ANIM_SCALE := 3.2
+## The pad's art is drawn at the size it appears: 64x52 at scale 1. It was
+## 32x26 at scale 2, which made the pads the one thing in three games drawn
+## with pixels twice the size of everyone else's. Every scale below is
+## relative to this, so the shake, sink and rise keep their proportions.
+const DRAWN_SCALE := 1.0
+## How small a pad gets as it goes under, as a fraction of DRAWN_SCALE.
+const SUNK_SCALE := 0.6
 
 
 func _ready() -> void:
 	_shake_seed = randf() * TAU
 	_ripple.modulate.a = 0.0
-	_sprite.scale = Vector2(2.0, 2.0)
+	_sprite.scale = Vector2.ONE * DRAWN_SCALE
 	# Pads all drawing the same frame at the same instant reads as one object
 	# repeated five times; an offset start reads as five pads.
 	_sprite.play(&"float")
@@ -107,7 +114,7 @@ func _process_shaking(delta: float) -> void:
 			+ progress * 0.53
 	# Dipping and recovering, losing the fight by degrees.
 	var dip := 1.0 - 0.03 * progress * (0.5 + 0.5 * sin(_timer * 21.0))
-	_sprite.scale = Vector2(2.0 * dip, 2.0 * dip)
+	_sprite.scale = Vector2.ONE * DRAWN_SCALE * dip
 	# Red above 1.0 on purpose. modulate MULTIPLIES, and the pad is green -- so
 	# a tint of (1.0, 0.4, 0.3) cannot make it red, it can only make it dark
 	# olive. Pushing the red channel past 1 actually lifts what little red the
@@ -138,7 +145,7 @@ func _process_sinking() -> void:
 	if _sprite.animation != &"sink":
 		_sprite.speed_scale = 1.0
 		_sprite.play(&"sink")
-	_sprite.scale = Vector2.ONE * lerpf(2.0, 1.2, progress)
+	_sprite.scale = Vector2.ONE * DRAWN_SCALE * lerpf(1.0, SUNK_SCALE, progress)
 	_sprite.modulate.a = 1.0 - progress
 	_ripple.modulate.a = (1.0 - progress) * 0.5
 	if progress >= 1.0:
@@ -149,16 +156,16 @@ func _process_sinking() -> void:
 
 func _process_rising() -> void:
 	var progress := clampf(_timer / RISE_TIME, 0.0, 1.0)
-	_sprite.scale = Vector2.ONE * lerpf(1.2, 2.0, progress)
+	_sprite.scale = Vector2.ONE * DRAWN_SCALE * lerpf(SUNK_SCALE, 1.0, progress)
 	_sprite.modulate = Color(1, 1, 1, progress)
 	if progress >= 1.0:
 		_enter(State.STABLE)
-		_sprite.scale = Vector2(2.0, 2.0)
+		_sprite.scale = Vector2.ONE * DRAWN_SCALE
 		_sprite.modulate = Color.WHITE
 
 
 func _begin_sinking() -> void:
-	_sprite.scale = Vector2(2.0, 2.0)
+	_sprite.scale = Vector2.ONE * DRAWN_SCALE
 	_sprite.position = Vector2.ZERO
 	_enter(State.SINKING)
 	Audio.sfx(&"splash", 1.35)

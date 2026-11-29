@@ -147,7 +147,7 @@ def speckle(draw, rng, w, h, color, count):
 # random grain is exactly what a camera produces.
 #
 #     sprite                          mean run of identical pixels
-#     shared/water.png (Riverleap)    20.0 px   <- the one that looks right
+#     shared/water.png (Riverleap)    20.0 px   <- the one that looked right
 #     acorn_storm/clearing.png         2.0 px   <- before this section existed
 #     hush_meadow/grass_cover.png      1.7 px, 208 alpha levels
 #
@@ -172,7 +172,7 @@ def bayer(x: int, y: int) -> float:
 
 def mean_run(img: Image.Image) -> float:
     """Mean run of identical pixels along a row -- the grain measurement.
-    Riverleap's water is 20; anything under ~5 reads as noise at 3x."""
+    Riverleap's first water was 20; anything under ~5 reads as noise at 3x."""
     px = img.convert("RGBA").load()
     w, h = img.size
     changes = sum(px[x, y] != px[x + 1, y] for y in range(h) for x in range(w - 1))
@@ -258,19 +258,25 @@ def stepped(v, x, y, cuts, band):
 
 
 def retro_ground(seed, W, zones, ink, cuts, tufts, tuft_count, extras=(),
-                 octaves=((26, 10, 24, 1.0), (34, 4, 9, 0.40)), stretch=2.2):
+                 octaves=((26, 10, 24, 1.0), (34, 4, 9, 0.40)), stretch=2.2,
+                 H=None):
     """A seamless ground tile: three close zones, then stamped tufts.
 
     The zones (dark, base, lit) are deliberately close in value. Their job is
     to give the ground SHAPE; at high contrast they read as camouflage and
     give the tile's repeat away. The contrast lives in the tufts instead,
     drawn from `ink` ("s" shadow, "h" highlight), which are few and deliberate.
-    `extras` is [(motif, count, [ink, ...])] for flowers, earth and the like."""
+    `extras` is [(motif, count, [ink, ...])] for flowers, earth and the like.
+
+    Square unless H is given. Left out, every call makes exactly the draws it
+    always made, so the two grounds drawn before Riverleap needed a tall one
+    are unchanged to the byte."""
+    H = W if H is None else H
     rng = random.Random(seed)
-    field = wrapped_field(rng, W, W, octaves, stretch)
-    img, _ = canvas(W, W)
+    field = wrapped_field(rng, W, H, octaves, stretch)
+    img, _ = canvas(W, H)
     px = img.load()
-    for y in range(W):
+    for y in range(H):
         for x in range(W):
             v = field[y][x]
             px[x, y] = zones[0] if v < cuts[0] else (zones[2] if v > cuts[1] else zones[1])
@@ -279,11 +285,11 @@ def retro_ground(seed, W, zones, ink, cuts, tufts, tuft_count, extras=(),
     despeckle(img)
     px = img.load()
     for _ in range(tuft_count):
-        stamp(px, W, W, rng.choice(tufts), rng.randrange(W), rng.randrange(W), ink)
+        stamp(px, W, H, rng.choice(tufts), rng.randrange(W), rng.randrange(H), ink)
     for motif, count, inks in extras:
         for _ in range(count):
             chosen = rng.choice(inks)
-            stamp(px, W, W, motif, rng.randrange(W), rng.randrange(W), chosen)
+            stamp(px, W, H, motif, rng.randrange(W), rng.randrange(H), chosen)
     return img
 
 
@@ -2232,6 +2238,315 @@ def hush_meadow_art():
     save(img, "ui/icon_eye.png")
 
 
+def riverleap_art():
+    """Riverleap, redrawn by the rules the other two games were.
+
+    Neo, once Acorn Storm and Hush Meadow had been redrawn: *"You see how
+    there's such a different art style in the 2nd and 3rd game with the first?
+    I think you should modify the first one too."* Riverleap had been the
+    reference the others were measured against, and by the time they were
+    redrawn it was the one out of step:
+
+      * airbrushed alpha -- the depth layer through 64 levels, the glints
+        through 75, the bank edge through 61, the bank tree's soft shadow
+      * single-pixel noise -- the bank grass was a 32px tile of random speckle
+      * a different pixel size -- the pads were 32x26 drawn at 2x and so
+        twice as chunky as everything else on the screen, the one place in
+        the three games where one texel was not one game pixel
+
+    So: zones and stamped motifs, fixed alpha steps with an ordered dither
+    between them, and every sprite at the size it is drawn. This runs after
+    the first versions in main() and overwrites only these files. The first
+    versions still run because they share random streams with sprites that
+    are not redrawn (the hornet, the heron, the chimes, the treeline), which
+    stay byte-identical that way.
+    """
+    import math as _m
+
+    # --- the surface ------------------------------------------------------
+    # Three close blues, combed sideways like the meadow's grass, and a sparse
+    # scatter of wave marks. It was 243 blobs and 198 streaks; the river had
+    # texture everywhere and therefore nowhere to rest the eye. Still one
+    # image, still static -- the river's movement lives in the layers over it.
+    waves = [["hhhh"], ["hhh"], ["hhhhhh"], [".hhh.", "h...h"], ["hh...", ".hhhh"]]
+    wave_ink = {"h": (82, 140, 178, 255), "p": (138, 188, 216, 255)}
+    img = retro_ground(
+        4100, 192,
+        zones=[(40, 89, 128, 255), P["water_mid"], (53, 110, 151, 255)],
+        ink=wave_ink, cuts=(-0.24, 0.22), tufts=waves, tuft_count=70,
+        extras=[(["pp"], 14, [wave_ink])],
+        octaves=((26, 12, 30, 1.0), (30, 4, 10, 0.35)), stretch=2.6)
+    save(img, "shared/water.png")
+
+    # --- depth: the layer that kills the grid -----------------------------
+    # Still 256 against the surface's 192, still drifting at its own rate --
+    # the two-period rule is unchanged. Two hard steps a side now, not a
+    # 64-level falloff.
+    img = shade_layer(
+        4150, 256, lit=(72, 133, 173), dark=(30, 68, 104),
+        lit_alpha=(12, 22), dark_alpha=(18, 30), cuts=(0.28, 0.58), band=0.035,
+        octaves=[(26, 34, 86, 1.0), (16, 10, 24, 0.25)], stretch=1.6)
+    save(img, "shared/water_depth.png")
+
+    # --- the glints, animated in place ------------------------------------
+    # Same idea as before -- positions fixed in every frame, only brightness
+    # changing, so nothing translates and nothing can teleport -- but each
+    # glint is now off, dim or bright, never one of 75 alphas.
+    rng = random.Random(4200)
+    G = 128
+    streaks = [(rng.randrange(G), rng.randrange(G), rng.randrange(3, 8),
+                rng.uniform(0.0, _m.tau)) for _ in range(46)]
+    for frame in range(4):
+        img, _ = canvas(G, G)
+        px = img.load()
+        phase = frame / 4.0 * _m.tau
+        for x, y, length, offset in streaks:
+            pulse = 0.5 + 0.5 * _m.sin(phase + offset)
+            a = 170 if pulse > 0.72 else (80 if pulse > 0.40 else 0)
+            for i in range(length if a else 0):
+                px[(x + i) % G, y] = (206, 232, 246, a)
+        save(img, "shared/water_glints_%d.png" % frame)
+
+    # --- the banks --------------------------------------------------------
+    # The clearing's mown grass, slightly cooler. 32 wide because that is the
+    # strip it fills, and 128 tall rather than 32: a 32px tile scrolling past
+    # repeats eight times on screen, which is a grid however good the tile.
+    short = [["h.h", ".s."], ["h..h", ".ss."], [".h.h", "h.s.", ".ss."],
+             ["h.h.h", ".sss."]]
+    bank_zones = [(62, 104, 52, 255), (70, 116, 58, 255), (80, 130, 64, 255)]
+    bank_ink = {"s": (50, 86, 44, 255), "h": (104, 154, 76, 255)}
+    img = retro_ground(
+        120, 32, zones=bank_zones, ink=bank_ink, cuts=(-0.25, 0.22),
+        tufts=short, tuft_count=22,
+        octaves=((10, 8, 20, 1.0), (14, 3, 7, 0.4)), stretch=1.0, H=128)
+    save(img, "village/ground_0.png")
+
+    # --- the bank's edge --------------------------------------------------
+    # Grass, a hard earth lip that wanders, broken foam, then the bank's
+    # shadow on the water as a checker dither rather than a soft fade. 96
+    # tall, sharing no period with the 128 bank beside it. Flipped in the
+    # scene for the right bank.
+    EW, EH = 24, 96
+    rng = random.Random(4300)
+    img, _ = canvas(EW, EH)
+    px = img.load()
+    earth, earth_dark = (104, 92, 62, 255), (80, 70, 48, 255)
+    foam, shadow = (178, 214, 230, 255), (22, 54, 86, 90)
+    for y in range(EH):
+        t = y / float(EH) * _m.tau
+        lip = 10.0 + 2.2 * _m.sin(2.0 * t) + 1.3 * _m.sin(3.0 * t + 1.0)
+        for x in range(EW):
+            if x < lip - 2.0:
+                px[x, y] = bank_zones[1]
+            elif x < lip:
+                px[x, y] = earth if x < lip - 1.0 else earth_dark
+            elif x < lip + 1.0:
+                px[x, y] = foam if (y * 5 + 3) % 11 < 7 else CLEAR
+            else:
+                d = x - (lip + 1.0)
+                if d < 2.0 or 1.0 - d / 7.0 > bayer(x, y):
+                    px[x, y] = shadow
+    despeckle(img)
+    px = img.load()
+    # Tufts on the grass side, so the strip does not read as a flat band
+    # against the bank tile it overlaps.
+    for _ in range(7):
+        y = rng.randrange(EH)
+        stamp(px, EW, EH, rng.choice(short), rng.randrange(0, 4), y,
+              bank_ink, wrap=True)
+    save(img, "shared/bank_edge.png")
+
+    # --- reeds: two cattails on two-pixel stems ---------------------------
+    img, _ = canvas(16, 40)
+    px = img.load()
+    stem, stem_dark = (86, 140, 62, 255), (58, 100, 46, 255)
+    head, head_dark, head_lit = (150, 96, 58, 255), (112, 70, 42, 255), (186, 130, 82, 255)
+    for sx, top in ((4, 4), (10, 10)):
+        for y in range(top - 3, top):
+            px[sx, y] = stem_dark
+        for y in range(top + 8, 40):
+            px[sx, y] = stem
+            px[sx + 1, y] = stem_dark
+        for y in range(top, top + 9):
+            for x in (sx - 1, sx, sx + 1, sx + 2):
+                px[x, y] = head_dark if x == sx + 2 or y == top + 8 else head
+        px[sx - 1, top] = CLEAR
+        px[sx + 2, top] = CLEAR
+        px[sx, top + 2] = head_lit
+        px[sx, top + 3] = head_lit
+    for i in range(12):                       # a leaf off the taller one
+        x, y = 6 + i // 3, 34 - i
+        px[x, y] = stem
+        px[min(x + 1, 15), y] = stem_dark
+    save(img, "decor/reed.png")
+
+    # --- the bank tree, from above ----------------------------------------
+    # Overlapping lobes, outlined and flat-shaded -- lit top-left like the
+    # pads -- with its shadow as a checker on the grass instead of a blur.
+    TW = 40
+    lobes = [(20, 18, 12), (12, 14, 8), (28, 13, 8), (13, 25, 8), (27, 26, 8),
+             (20, 9, 7)]
+
+    def inside(x, y, ox=0, oy=0):
+        return any((x - cx - ox) ** 2 + (y - cy - oy) ** 2 <= r * r
+                   for cx, cy, r in lobes)
+
+    img, _ = canvas(TW, TW)
+    px = img.load()
+    for y in range(TW):
+        for x in range(TW):
+            if not inside(x, y) and inside(x, y, 3, 3) and (x + y) % 2 == 0:
+                px[x, y] = (18, 36, 20, 120)
+    for y in range(TW):
+        for x in range(TW):
+            if not inside(x, y):
+                continue
+            if not all(inside(x + a, y + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                px[x, y] = (30, 58, 34, 255)
+            elif not inside(x, y, 3, 3):
+                px[x, y] = (104, 156, 80, 255)
+            elif not inside(x, y, -3, -3):
+                px[x, y] = (52, 94, 50, 255)
+            else:
+                px[x, y] = (72, 124, 62, 255)
+    save(img, "village/tree.png")
+
+    # --- what the current carries: two fixed alphas, no fades -------------
+    img, _ = canvas(20, 6)
+    px = img.load()
+    for x in range(5, 14):
+        for y in (2, 3):
+            px[x, y] = (226, 240, 248, 200)
+    for x, y in [(x, 1) for x in range(7, 12)] + [(x, 4) for x in range(4, 9)] \
+            + [(x, 3) for x in (14, 15, 16)]:
+        px[x, y] = (226, 240, 248, 110)
+    save(img, "decor/foam.png")
+    img, _ = canvas(30, 3)
+    px = img.load()
+    for x in range(30):
+        px[x, 1] = (214, 234, 246, 150 if 6 <= x < 24 else 70)
+    save(img, "decor/streak.png")
+
+    # --- the chime, at the size it is drawn ------------------------------
+    # 32x32 at scale 1; it was 16x16 at 2x. A wooden bar and three hanging
+    # rods of different lengths, the rods two pixels wide with a shaded side
+    # rather than one-pixel lines, which is what doubling them used to fake.
+    img, _ = canvas(32, 32)
+    px = img.load()
+    rod, rod_dark, tip = P["chime"], (168, 184, 200, 255), (236, 246, 252, 255)
+    for x in range(14, 18):
+        px[x, 2] = P["wood_dark"]                   # the cord's knot
+    for x in range(15, 17):
+        px[x, 3] = P["wood_dark"]
+    for y in (4, 5, 6):
+        for x in range(6, 26):
+            px[x, y] = P["wood_dark"] if y == 6 else P["wood"]
+    for i, x in enumerate((8, 15, 22)):
+        bottom = 16 + 3 * i
+        for y in range(7, bottom):
+            px[x, y] = rod
+            px[x + 1, y] = rod_dark
+        for y in (bottom, bottom + 1):
+            px[x, y] = tip
+            px[x + 1, y] = tip
+    save(img, "wind_leaf/chime.png")
+
+    # --- the golden chime -------------------------------------------------
+    # 52x52 at scale 1; it was 26x26 at 2x with a white-hot gradient and rays
+    # fading through eleven alphas. The rule from golden_prize() stands --
+    # long bright rays, so the player wants it before it lands -- in steps:
+    # a white core inside a gold disc and a hard rim, and four rays two
+    # pixels wide that go full, then half, then faint.
+    S = 52
+    img, _ = canvas(S, S)
+    px = img.load()
+    c = (S - 1) / 2.0
+    core = S * 0.26
+    for y in range(S):
+        for x in range(S):
+            dist = _m.hypot(x - c, y - c)
+            if dist <= core * 0.55:
+                px[x, y] = (255, 250, 232, 255)
+            elif dist <= core:
+                px[x, y] = (255, 214, 120, 255)
+            elif dist <= core + 2.0:
+                px[x, y] = (236, 170, 54, 255)
+    reach = int(0.44 * S)
+    for i in range(4):
+        ang = i * _m.pi / 2.0
+        for step in range(reach):
+            t = step / float(reach - 1)
+            a = 255 if t < 0.45 else (150 if t < 0.75 else 70)
+            r = core + 2.0 + step
+            x = int(round(c + _m.cos(ang) * r))
+            y = int(round(c + _m.sin(ang) * r))
+            for ox, oy in ((0, 0), (1, 0), (0, 1), (1, 1)) if t < 0.45 else ((0, 0), (1, 0) if i % 2 else (0, 1)):
+                nx, ny = x + ox, y + oy
+                if 0 <= nx < S and 0 <= ny < S and px[nx, ny][3] == 0:
+                    px[nx, ny] = (255, 246, 214, a)
+    save(img, "wind_leaf/chime_gold.png")
+
+    # --- the pads, at the size they are drawn -----------------------------
+    # 64x52 at scale 1, where they were 32x26 at scale 2: the same footprint
+    # on the river, and now the same pixel as everything else. Every lesson
+    # from lotus_pads() stands: the notch gives the pad an orientation, so
+    # the warning wobble reads as rotation; the light is top-left like every
+    # other lit thing here; the float frames only BREATHE -- a highlight that
+    # walked the rim at 4fps was a loading spinner; and sinking flattens the
+    # pad and takes the water's colour. What changed is the finish: the
+    # meadow's muted greens and hard zones instead of saturated glossy ones.
+    W, H = 64, 52
+    CX, CY, RX = 32.0, 26.0, 30.5
+    pad_edge, pad_dark, pad_body = (32, 84, 50, 255), (60, 120, 66, 255), (80, 144, 76, 255)
+    pad_lit, pad_vein, pad_hot = (112, 172, 90, 255), (66, 128, 68, 255), (168, 206, 120, 255)
+
+    def pad(ry, breath, submerge=0.0, alpha=1.0):
+        img, _ = canvas(W, H)
+        px = img.load()
+
+        def ins(x, y, ox=0.0, oy=0.0):
+            dx, dy = (x + 0.5 - CX - ox) / RX, (y + 0.5 - CY - oy) / ry
+            return dx * dx + dy * dy <= 1.0
+
+        for y in range(H):
+            for x in range(W):
+                if not ins(x, y):
+                    continue
+                dx, dy = (x + 0.5 - CX) / RX, (y + 0.5 - CY) / ry
+                d = _m.sqrt(dx * dx + dy * dy)
+                ang = _m.atan2(dy, dx)
+                if abs(ang) < 0.15 and d > 0.06:
+                    continue                                 # the notch
+                if not all(ins(x + a, y + b) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))) \
+                        or (abs(abs(ang) - 0.15) < 0.035 and d > 0.06):
+                    c = pad_edge
+                elif not ins(x, y, 4.0 + breath, 3.5 + breath):
+                    c = pad_lit                              # top-left rim
+                elif not ins(x, y, -3.0, -3.0):
+                    c = pad_dark                             # bottom-right
+                elif abs(_m.sin(ang * 3.5)) < 0.07 and 0.2 < d < 0.82:
+                    c = pad_vein
+                else:
+                    c = pad_body
+                if 0.55 < d < 0.85 and -2.45 < ang < -1.85 and c in (pad_lit, pad_body):
+                    c = pad_hot                              # the fixed glint
+                if submerge:
+                    water = P["water_mid"]
+                    c = tuple(int(c[i] * (1.0 - submerge) + water[i] * submerge)
+                              for i in range(3)) + (255,)
+                px[x, y] = (c[0], c[1], c[2], int(255 * alpha))
+        return img
+
+    for f in range(4):
+        phase = f / 4.0 * _m.tau
+        save(pad(20.0 + _m.sin(phase), round(0.6 * _m.sin(phase + 1.2))),
+             "wind_leaf/leaf_%d.png" % f)
+    for f in range(3):
+        t = (f + 1) / 3.0
+        save(pad(20.0 * (1.0 - 0.55 * t), 0, submerge=0.55 * t,
+                 alpha=1.0 - 0.45 * t), "wind_leaf/leaf_sink_%d.png" % f)
+
+
 def main() -> None:
     water_tiles(); bank_edge(); ripple()
     lotus_pads(); chime(); hazards()
@@ -2241,6 +2556,9 @@ def main() -> None:
     golden_prize(); hush_meadow_art()
     acorn_storm_ground(); hush_meadow_ground()
     decor_motes(); decor_props()
+    # Last of all, because it overwrites what the first Riverleap functions
+    # drew -- decor_props() included, which draws the reeds, foam and streak.
+    riverleap_art()
     made = sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob("*.png"))
     print(f"assets/game now holds {len(made)} sprites")
 

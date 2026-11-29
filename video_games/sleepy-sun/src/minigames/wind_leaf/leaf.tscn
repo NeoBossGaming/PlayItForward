@@ -16,4 +16,3 @@ texture = ExtResource("3")
 sprite_frames = ExtResource("2")
 animation = &"float"
 autoplay = "float"
-scale = Vector2(2, 2)

@@ -89,7 +89,7 @@ static func effective_z(node: CanvasItem) -> int:
 ## --- grain ------------------------------------------------------------------
 ##
 ## Mean run of identical pixels along a row: the one objective check on "does
-## this read as pixel art". Riverleap's water is 20; Acorn Storm's clearing and
+## this read as pixel art". Riverleap's first water was 20; Acorn Storm's clearing and
 ## Hush Meadow's meadow shipped at 2.0 and 1.8 -- single-pixel random strokes,
 ## which is the grain of a photograph -- and every check passed, because
 ## nothing was asking. See the grain section of tools/make_placeholders.py.

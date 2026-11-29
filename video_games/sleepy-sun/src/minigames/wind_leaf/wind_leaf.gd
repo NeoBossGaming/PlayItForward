@@ -1213,7 +1213,7 @@ func _tick_chimes(delta: float) -> void:
 		chime.rotation = sin(chime.position.y / 18.0) * 0.3
 		if chime.has_meta(&"golden"):
 			# Seen before it is reached, not only after it is caught.
-			chime.scale = Vector2.ONE * (2.0 + sin(elapsed * 9.0) * 0.22)
+			chime.scale = Vector2.ONE * (1.0 + sin(elapsed * 9.0) * 0.11)
 			if randf() < 0.35:
 				Golden.trail(_chimes_root, chime.position)
 		if chime.position.y > 300.0:
@@ -1334,7 +1334,10 @@ func _spawn_chime(golden: bool = false) -> void:
 	var chime := Sprite2D.new()
 	chime.texture = _golden_texture if golden else _chime_texture
 	# The 16px art is nearly invisible against moving water at this resolution.
-	chime.scale = Vector2(2.0, 2.0)
+	# Drawn at the size it appears, like the pads. Both chimes were 2x once --
+	# the only things in the river besides the pads whose pixels were twice
+	# the size of everyone else's.
+	chime.scale = Vector2.ONE
 	chime.position = Vector2(LANE_X[randi() % LANES], -16.0)
 	if golden:
 		chime.set_meta(&"golden", true)
@@ -1372,7 +1375,7 @@ func _collect(chime: Sprite2D) -> void:
 	pop(chime.position, SCORE_CHIME * multiplier, multiplier)
 
 	var pop := create_tween()
-	pop.tween_property(chime, "scale", Vector2(3.2, 3.2), 0.12)
+	pop.tween_property(chime, "scale", Vector2(1.6, 1.6), 0.12)
 	pop.parallel().tween_property(chime, "modulate:a", 0.0, 0.12)
 	pop.tween_callback(chime.queue_free)
 	chime.set_meta(&"collected", true)
