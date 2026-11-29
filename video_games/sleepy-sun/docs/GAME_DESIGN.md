@@ -53,7 +53,8 @@ cutscene with nothing on either side of it is just a delay.
 | Texture filter | **Nearest** (project-wide) | it is pixel art |
 | Renderer | GL Compatibility | what a Pi 4/5 can drive |
 | Engine | **Godot 4.7** | and the tests must run on it, not on whatever is handy |
-| Player sprite | **1×** (24 × 40 canvas, the girl ≈20 × 32 px) | ~4 % of screen width at 480 wide; one texel is one game pixel, like every other sprite |
+| Player sprite | **1×** (32 × 48 canvas; the girl is drawn 16 × 24 and doubled, ≈28 × 44 px) | ~6 % of screen width at 480 wide; drawn on the same 2 × 2 art pixel as everything else |
+| Art pixel | **2 × 2 game pixels** (`PX` in `tools/island_art.py`) | the world reads at about 240 × 135, the density of a GBA game; see "The island style" |
 
 The resolution drop was the second attempt at making the player read. Scaling
 the sprite alone did nothing, because a bigger character on a 640px field still
@@ -352,14 +353,36 @@ alpha, never steps. Sizes are unchanged, because the games, their hit areas
 and their tests were tuned against these canvases — except the player, below.
 
 **The girl** is Neo's design kept exactly — long brown hair with a fringe, pink
-top, red neckerchief, gold medal, blue pleated skirt, brown shoes — redrawn as
-a chibi with an outline, at **scale 1**. She was a 32×32 sprite shown at 1.5×,
-so her pixels were half again the size of everyone else's. She is now a 24×40
-canvas with her soles on row 39 and the sprite offset so they sit on the node
-origin. Idle, a four-frame walk and a three-frame jump (crouch, airborne with
-the hem up, land) are drawn for every facing, and right is the left set
-mirrored, so the two side sets can no longer disagree the way Neo's originals
-did.
+top, red neckerchief, gold medal, blue pleated skirt, brown shoes — redrawn
+with an outline at **scale 1**. She was a 32×32 sprite shown at 1.5×, so her
+pixels were half again the size of everyone else's. Idle, a four-frame walk
+and a three-frame jump (crouch, airborne with the hem up, land) are drawn for
+every facing, and right is the left set mirrored, so the two side sets can no
+longer disagree the way Neo's originals did.
+
+**Then, the chunky pass.** Neo, on the first island art: *"The art style is
+too girlish now. Do a major revamp so its more low res and more pixel, but not
+too low res. Make it still very fun and very aesthetic."* That pass had been
+drawn one texel per game pixel, in pastel colours, with round bubbly shapes, a
+big-headed chibi with blushing cheeks and sparkling eyes, cartoon shines and
+pink flowers. The second pass changed three things:
+
+- **Chunkier pixels.** Every sprite is drawn at half size and doubled
+  (`PX = 2`), so one art pixel is a 2 × 2 block and the world reads at about
+  240 × 135 — a GBA game's density. Lower than before and plainly pixel art,
+  still enough to draw a face. Canvas sizes did not change, so nothing in any
+  game or test had to. `PX = 1` puts the fine grid back.
+- **Bolder colour.** Deeper greens and blues, more contrast between the three
+  tones, darker outlines, no pastel. Flowers are white, yellow, red and a
+  little blue; petals are buttercup yellow. Nothing is pink but Neo's girl's
+  own top.
+- **A sturdier girl.** 16 × 24 art pixels on a 32 × 48 canvas (soles on art
+  row 22, the sprite offset so they sit on the node origin). Her head is about
+  two-fifths of her height where it was nearly half, the eyes are one pixel
+  wide and two tall, and there is no blush and no sparkle — the cuteness that
+  read as "girlish" lived in exactly those three things. The intro cards show
+  her at scale 1 too: at their old 1.3 the doubled pixels came out 2 and 3
+  wide in turn and she shimmered.
 
 What the pictures caught that no number would have:
 
@@ -1547,6 +1570,16 @@ seven does shorten runs — but it shortens the *foraging* run and lengthens the
 pays the cautious player and undoes the thing the design is for. Birds stayed
 at **1 → 5**.
 
+**Until the pebble could shoo them.** That argument holds while the only answer
+to a bird is to wait it out. Once the button sends a bird off the meadow (see
+below), more birds is more to *do*, not more to wait for, and birds became the
+lever after all: **3 → 8**, faster on their rounds (30 → 54 px/s). The
+open-ground rise came *down* at the late end at the same time (0.085 → 0.060).
+At the higher rise the late game was a wall made of arithmetic — cover thinning
+faster than dew could keep up — and every run hit it at about the same time
+whether the birds were handled or not, so a button that halved the spottings
+added only 15 % to a run. Birds decide the late game now.
+
 ### The guarantee, with a second half
 
 Every game here rejects a placement that would corner the player. This one's
@@ -1631,30 +1664,46 @@ What changed with it, and why each number moved:
   stand between a confused first-timer and it. If it proves harsh at the
   cabinet, `NERVE_OVER_EDGE` is the single knob.
 
-### The button tosses a pebble
+### The button shoos a bird
 
 There was a sprint: the button made her 1.75× faster while stamina lasted, and
 was loud enough that a nearby bird came to look. Neo: *"remove sprint, it makes
-it so weird"* — a dash button in a careful stealth game — *"and then just
-figure out another use for the button."*
+it so weird … and then just figure out another use for the button."* It became
+a pebble that landed ahead of her, and any bird that heard it went to look —
+true to the genre, and, in Neo's words a round later, *"the button isn't that
+useful now so that people can just ignore it exists."* He was right, and the
+measurement agreed: the difficulty table was a bot that never pressed it.
 
-The button tosses a pebble 80 px the way she is pushing the stick (or facing,
-with it centred). Every bird within 120 px of where it lands goes to look:
-flies there and stares at it for a couple of seconds, cone and all, then goes
-back to its rounds. One every five seconds; the stamina bar became the pebble
-meter, full meaning ready.
+Now it **shoos**. With a bird within 120 px the pebble flies at it (0.22 s,
+homing, so a moving bird is not a miss) and the bird takes fright: its cone
+folds, it flies up and off the meadow, and its place on the patrol stays empty
+for **9 s**. One pebble every **3 s**, so a player using the button keeps about
+three birds away. With no bird in reach it is still the old distraction.
 
-It is the birds' own behaviour turned round. Sprinting already made a bird
-`investigate()` — but it investigated *her*, a thing that happened to the
-player. The pebble makes the same behaviour something the player does. A bird
-looking at a pebble is a bird not looking at the gap she wants to cross; a
-pebble thrown badly pulls the bird, and its cone, straight over her. The
-pebble rides the meadow like everything else on the ground, so the place the
-bird heard is a place in the meadow, not on the screen.
+Four things made it matter rather than merely work, and each was measured:
 
-The controls slide could only fit one word ("pebble") without the row running
-into the player standing behind the card, so the purpose is taught on the
-cone slide instead: *walk behind them, or toss a pebble.*
+- **The bird flinches when she throws, not when the stone lands.** From the
+  "?" to the "!" is 0.2 s; a save that has to fit a human's reaction *and* a
+  flight inside that is a save nobody ever makes. A flinching bird stops
+  noticing her, and stops counting as watching her — counted as watching, the
+  meter kept draining at the seen rate through the whole flight, and the
+  button halved spottings while cutting time-watched not at all.
+- **The other birds do not come to look.** They did at first, because a bird
+  taking off is exactly what a bird would investigate — and the spot is always
+  within a pebble's reach of her, so every shoo pulled the flock, cones first,
+  onto her. A forager that used the button lived 68 s against 92 s for one that
+  never did.
+- **The auto-aim picks the bird that is about to cost her:** one already
+  suspicious first, then one whose cone is swinging her way, then the nearest.
+  Nearest alone threw at the bird beside her while a different one turned and
+  spotted her.
+- **The button announces itself.** While a pebble is ready, the bird a press
+  would hit wears a white reticle. A button that has to be discovered is a
+  button that gets ignored.
+
+Being spotted costs more too (0.18 → 0.25), because birds are now the threat
+and the button is the answer to the threat. The controls slide says
+**shoo**; the cone slide teaches it: *stay out of it, or pebble them away.*
 
 ### Two things that were invisible until somebody looked
 
@@ -1674,39 +1723,28 @@ what: walking in is still the only way to find out.
 
 ### How hard it actually is
 
-Bots at three reaction times, **twenty runs each**:
+Neo, after the island restyle: *"I think it's too easy and too low pace."* So
+the meadow is faster (**28 → 72 px/s**, was 16 → 56, with the walk raised from
+95 to 112 so the late headway is still about 40 px/s), the gentle opening is
+25 s rather than 45, and the birds are the ones described above.
 
-| | 133 ms | 216 ms | 300 ms |
+Bots at three reaction times, **thirty runs each way**, one forager that uses
+the button and one that never touches it:
+
+| | mean | median | spotted / min |
 |---|---|---|---|
-| survived | 131 s | 126 s | 103 s |
+| uses the button | 83 s | 90 s | 2.7 |
+| never presses it | 56 s | 56 s | 4.5 |
 
-Pooled: mean and median both 120 s, ten of the sixty at the suite's 170 s cap.
-`PAR_SECONDS` is **120**, set from that table, so par (two minutes) is a B and
-twice par is an S. The bots never throw pebbles, so this is par for a player
-who never uses the button.
+The suite's own smaller tables (six runs a column) averaged 73 s across four
+full runs for the forager with the button. `PAR_SECONDS` is **80**, between
+the two — down from 120 — and par is the player who uses the button, because
+that is the game now.
 
-Par has moved twice in two rounds, and both moves are measured. It went 120 →
-95 when she started riding the meadow, because holding your ground stopped
-being free (108 / 85 / 95 s). It came back to 120 when the sprint went — and
-mostly not because of the faster meadow or the pebble. The bots had sprinted
-at every full-stick move, and sprinting brought birds to look at her, so they
-were being spotted twice as often as the game asked: spottings per 100 s fell
-from 9.1 to 4.8 the moment the sprint was gone.
-
-Sixty runs, not the suite's eighteen, because eighteen swing too much to set a
-number from: the unchanged old build read 119 s on 4.7 and 136 s on 4.6 at the
-216 ms column. The comparison that was stable was **rates per 100 s of
-survival** — and by those the riding meadow is nearly the same game as before:
-
-| per 100 s | watched | spotted | dew | petals | over the edge |
-|---|---|---|---|---|---|
-| before riding | 3.3 s | 10.1 | 19.6 | 20.2 | — |
-| riding, with sprint | 2.9 s | 9.1 | 19.2 | 21.6 | 0.17 s |
-| no sprint, faster meadow | 2.0 s | 4.8 | 17.9 | 21.8 | 0.41 s |
-
-Time over the edge doubled, which is the faster meadow pushing harder. Early
-deaths are rarer than they have ever been: 2 % of sixty runs ended inside
-45 s, against 8 % with the sprint and 17 % before riding.
+Before this round the table was a bot that never threw a pebble, measured
+over sixty runs at a pooled 120 s. That history is why the measurements are
+large: eighteen runs swung 119 s to 136 s on one unchanged build, and the
+comparison that was stable was rates, not survival.
 
 Reaction time matters less here than in either other game, and that is honest
 rather than a tuning failure: nothing in this game has to be dodged on reflex.
@@ -1875,10 +1913,20 @@ than the one a person does.
   the overhang to zero and the over-edge rate to the seen rate.
 - **There is no sprint** — the button held while walking moves her at exactly
   `WALK`. Verified by switching sprint back on: 166 px/s.
-- **A pebble turns a head** — thrown through real input, stick then button; a
-  bird within earshot flies to where it landed with its cone on it, and a
-  second throw is refused until it recharges. Verified by taking the
+- **A pebble shoos a bird** — a bird in reach is marked; pressed through real
+  input, the pebble hits it mid-spotting, she is not spotted, the bird leaves
+  the patrol, and its place stays empty until `BIRD_AWAY` has passed.
+- **A pebble turns a head** — with no bird in reach it is still a
+  distraction: a bird within earshot flies to where it landed with its cone on
+  it, and a second throw is refused until it recharges. Verified by taking the
   `investigate()` call out.
+- **The button is worth pressing** — eight pairs of bots, each pair played on
+  the **same seeded meadow**, one using the button and one not; spottings per
+  minute over the opening minute must fall by at least a quarter (they fall by
+  three quarters). Unpaired, this check could not tell a working pebble from a
+  broken one: with the pebble deliberately doing nothing, six random pairs
+  still read 3.3 against 5.1. Paired, a pebble that does nothing makes two
+  identical runs, and the check fails — verified that way.
 - **The card shows what it says** — the cone slide's bird faces the girl and
   the dew slide's dew is revealed, built inside a card that is really in the
   tree. Both were broken and found by a capture, not a check; verified
@@ -1895,8 +1943,12 @@ when over the edge (after its reaction time, as a person notices the alarm),
 never walks *down* to a patch that will carry it off the bottom, keeps a berth
 from birds rather than only from where they are looking, and does not wait at
 the top edge for grass that has not arrived. Without them the difficulty table
-measured a bot sitting on the edge. They never press the button: the table is
-a player who never throws a pebble.
+measured a bot sitting on the edge. The forager presses the button the way a
+sensible player would: at a bird already suspicious of it, one whose cone is
+about to reach it, or one whose cone lies across its route — a reaction time
+after the threat appears. An earlier version threw at any bird nearby and was
+empty-handed when one turned on it. `FORAGE_BARE` forages the same way and
+never presses the button.
 
 ### And a third suite, for what sits between them
 

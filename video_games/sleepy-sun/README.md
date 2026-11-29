@@ -77,14 +77,17 @@ in is already on its way off the screen.
 
 Birds patrol with a visible cone of sight. Being seen is expensive rather than
 fatal. The run ends when your nerve runs out, and the meadow gets harder as it
-goes: it moves faster, its cover grows further apart, and there are five pairs
-of eyes where there was one.
+goes: it moves faster, its cover grows further apart, and there are eight
+pairs of eyes where there were three.
 
-**Controls** — stick or arrows/WASD to move, button to toss a pebble the way
-you are pushing. Any bird that hears it land flies over to look at it for a
-couple of seconds, so you can turn a cone away from where you want to go — or,
-thrown badly, pull it straight over you. One pebble every five seconds; the bar
-top-left shows when the next is ready. There is no sprint.
+**Controls** — stick or arrows/WASD to move, button to throw a pebble that
+**shoos a bird away**. The bird it would hit wears a white reticle; hit, it
+flies off the meadow and its place stays empty for nine seconds — and hitting
+one that is just turning on you (the "?") saves you from being spotted. One
+pebble every three seconds; the bar top-left shows when the next is ready.
+With no bird in reach it lands ahead of you as a distraction. There is no
+sprint. Measured with the test bots, a player who uses the button lasts about
+half as long again as one who ignores it.
 
 ## All three games
 

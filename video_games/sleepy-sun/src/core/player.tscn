@@ -21,7 +21,7 @@ texture = ExtResource("3")
 sprite_frames = ExtResource("2")
 animation = &"idle_down"
 autoplay = "idle_down"
-offset = Vector2(0, -17)
+offset = Vector2(0, -19)
 
 [node name="Shape" type="CollisionShape2D" parent="."]
 position = Vector2(0, -3)

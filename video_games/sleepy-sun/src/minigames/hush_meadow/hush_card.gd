@@ -56,10 +56,10 @@ func _slide_controls() -> void:
 	# field and is visible through the backdrop, and a row of text through her
 	# is how the last game's card got reported as a bug.
 	build_row(74.0, true, "STICK", "move", &"jump_right")
-	# The button tosses a pebble now; there is no sprint. One word, the length
-	# "sprint" was: "toss a pebble" ran its last letters into the player
+	# The button throws a pebble that shoos a bird; there is no sprint. One
+	# short word: "toss a pebble" ran its last letters into the player
 	# standing behind the card, which is the row-through-her bug again.
-	build_row(122.0, false, "BUTTON", "pebble", &"jump_up", true)
+	build_row(122.0, false, "BUTTON", "shoo", &"jump_up", true)
 
 
 ## Two figures, one in and one out, because the lesson is the DIFFERENCE and a
@@ -73,20 +73,21 @@ func _slide_cover() -> void:
 	# clumps -- drawn as shapes since the art went to pixel grain, not as thin
 	# stems she showed through -- covered all of her but her shoes, and a slide
 	# about the DIFFERENCE between two figures had one.
-	var inside := figure(Vector2(138, 121), &"jump_down", 1.3, Z_FIGURE)
+	var inside := figure(Vector2(138, 121), &"jump_down", 1.0, Z_FIGURE)
 	pose(inside, 0)
 	inside.modulate.a = 0.5
-	var outside := figure(Vector2(348, 132), &"jump_down", 1.3, Z_FIGURE)
+	var outside := figure(Vector2(348, 132), &"jump_down", 1.0, Z_FIGURE)
 	pose(outside, 0)
 
 
 ## A real bird and its real cone. Aimed straight at her, held calm, because the
 ## point is the shape of what it can see rather than what happens next.
 func _slide_eyes() -> void:
-	# Both answers to a cone: go round it, or turn it. The pebble is taught
-	# here rather than on the controls slide, where one word is all there is
-	# room for -- this is where a player is asking what to do about a bird.
-	slide_title("BIRDS SEE IN A CONE", "walk behind them, or toss a pebble.")
+	# Both answers to a cone: go round it, or get rid of it. The pebble is
+	# taught here rather than on the controls slide, where one word is all
+	# there is room for -- this is where a player is asking what to do about a
+	# bird.
+	slide_title("BIRDS SEE IN A CONE", "stay out of it, or pebble them away.")
 	var bird: PatrolBird = BIRD.instantiate()
 	bird.position = Vector2(152, 92)
 	art(bird)
@@ -100,7 +101,7 @@ func _slide_eyes() -> void:
 	else:
 		bird.ready.connect(func() -> void: bird.face(Vector2.DOWN),
 				CONNECT_ONE_SHOT)
-	var seen := figure(Vector2(152, 158), &"jump_down", 1.3, Z_FIGURE)
+	var seen := figure(Vector2(152, 158), &"jump_down", 1.0, Z_FIGURE)
 	pose(seen, 0)
 
 
@@ -125,6 +126,6 @@ func _slide_dew() -> void:
 	else:
 		dew.ready.connect(dew.reveal, CONNECT_ONE_SHOT)
 	patch.mark_dew()
-	var who := figure(Vector2(140, 132), &"jump_down", 1.3, Z_FIGURE)
+	var who := figure(Vector2(140, 132), &"jump_down", 1.0, Z_FIGURE)
 	pose(who, 0)
 	who.modulate.a = 0.5

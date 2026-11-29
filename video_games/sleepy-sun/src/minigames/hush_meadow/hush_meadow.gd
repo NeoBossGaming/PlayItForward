@@ -68,9 +68,12 @@ const DESPAWN_BELOW := 56.0
 ## --- the curve ---------------------------------------------------------------
 ## Nothing moves until the meadow is up to speed; see launch_factor().
 const LAUNCH_SECONDS := 2.2
-const GENTLE_SECONDS := 45.0
-const GENTLE_CEILING := 0.28
-const STEEP_TAU := 80.0
+## Shortened with the pace. Neo, after the island restyle: *"I think it's too
+## easy and too low pace."* 45s of gentle opening was most of a casual run
+## spent in the easy part.
+const GENTLE_SECONDS := 25.0
+const GENTLE_CEILING := 0.35
+const STEEP_TAU := 55.0
 
 ## Pixels per second the meadow slides -- and SHE slides with it, because she is
 ## standing on it. It more than triples across a run: Neo asked for the
@@ -78,7 +81,10 @@ const STEEP_TAU := 80.0
 ## that nobody noticed it happening. Well under the walk speed at both ends,
 ## because walking against the meadow has to make real headway, or holding her
 ## ground stops being a choice and starts being all she does.
-const SCROLL := Vector2(16.0, 56.0)
+##
+## 16 -> 56 until Neo found the whole game "too low pace". 28 -> 72 now, with
+## the walk raised to match so the late headway is about what it was.
+const SCROLL := Vector2(28.0, 72.0)
 ## The shade layer drifts at a different fraction AND is a different tile size
 ## (240 against 176), so the two periods never line up. Different size alone
 ## only makes the grid bigger. hush_test.gd asserts these stay unequal, because
@@ -93,7 +99,9 @@ const SHADE_RATE := 0.62
 ## There is no sprint. It was the one thing in the game that made her faster,
 ## and Neo found it weird -- a button that turned a careful stealth game into a
 ## dash. Walking is the only pace there is, so it has to be enough on its own.
-const WALK := 95.0
+##
+## 112 since the meadow sped up to 72: 40 px/s of headway late, as before.
+const WALK := 112.0
 ## A slow human. Subtracted from every reachability answer the director gives.
 const REACTION := 0.30
 
@@ -125,7 +133,11 @@ const REACTION := 0.30
 ## supply check read 2.0x where it had read 1.36x, and runs got longer, which
 ## is the opposite of what a faster meadow is for. 136 keeps arrivals at 0.41/s
 ## and lets the speed show up as cover further apart.
-const PATCH_GAP := Vector2(46.0, 136.0)
+##
+## 60 -> 150 with the faster meadow: arrivals rise a little (0.47/s early,
+## 0.48/s late) to feed a nerve that now rises faster, but the cover on screen
+## at once is sparser -- under three patches early, about one and a half late.
+const PATCH_GAP := Vector2(60.0, 150.0)
 ## Patches already grown when the game starts, so the first thing a player
 ## sees is a meadow rather than an empty field filling up.
 const SEED_PATCHES := 5
@@ -145,8 +157,14 @@ const RESCUE_WAIT := 1.6
 ## one -- crossing open ground is what birds punish, so loading them up pays
 ## the cautious player and undoes the thing this design is for. The late game
 ## comes from the meadow thinning out instead.
-const BIRDS := Vector2(1.0, 5.0)
-const BIRD_SPEED := Vector2(23.0, 44.0)
+##
+## Three at the gun now and seven late, faster on their rounds. That note above
+## was true while the only answer to a bird was to wait for it -- every extra
+## bird paid the player who hides. The pebble changed that: a bird can be
+## SHOOED, so more eyes is more to do rather than more to wait out, and a
+## player who ignores the button meets every one of them.
+const BIRDS := Vector2(3.0, 8.0)
+const BIRD_SPEED := Vector2(30.0, 54.0)
 ## After being spotted, nothing can see you. Long enough to get off the spot --
 ## which, after the stun, has to mean further than a cone reaches (78 px).
 ##
@@ -174,13 +192,21 @@ const STUN_SECONDS := 0.45
 ## about 1.4x standing in the open; late it is worth 4.4x. Cover mattering
 ## MORE as the meadow runs out of it is the shape this game wants, and it
 ## falls out of these two numbers rather than needing a rule of its own.
-const NERVE_OPEN := Vector2(0.022, 0.070)
+##
+## 0.025 -> 0.060 since the pace went up. The late end came DOWN while the
+## birds went up, on purpose: with the open-ground rise at 0.085 the late game
+## was a wall made of arithmetic -- cover thinning faster than dew could keep
+## up -- and every run hit it at about the same time whether the birds were
+## handled or not. Birds decide the late game now, so handling them is what a
+## long run is made of.
+const NERVE_OPEN := Vector2(0.025, 0.060)
 const NERVE_SEEN := 0.42
 ## Not zero, and not nearly zero either. At 0.004 a bot that simply rode one
 ## patch down, crossed to the next and never went looking for anything lasted
 ## 145 seconds -- a safe corner, which is the hole this whole design exists to
 ## avoid. At 0.016 perfect hiding is worth about a minute, which is a delay.
-const NERVE_HIDDEN := 0.016
+## 0.02 since the pace went up: fifty seconds.
+const NERVE_HIDDEN := 0.020
 ## Raised with DEW_CHANCE falling, so the meadow's total supply per second is
 ## roughly unchanged -- what moved is that it now arrives in fewer, bigger
 ## pieces that have to be gone to.
@@ -207,7 +233,13 @@ const NERVE_OVER_EDGE := 0.75
 ## these fills the meter on its own. At 0.22 it was four, which on a game
 ## whose whole verb is crossing open ground punished the player for playing
 ## it -- the bots were losing more to being seen than to the meadow.
-const SPOTTED_NERVE := 0.18
+##
+## 0.25 since the pebble shoos birds. Measured at 0.18, a run's nerve came
+## mostly from the open-ground rise, and a forager who used the button and was
+## spotted 40% less often lived only 15% longer -- the birds were too small a
+## part of the game for the answer to them to matter. Birds are the threat
+## now, and the button is the answer to the threat.
+const SPOTTED_NERVE := 0.25
 
 ## --- pickups -----------------------------------------------------------------
 ## Of patches that carry one, and deliberately NOT most of them. At 0.85 every
@@ -224,29 +256,42 @@ const NERVE_CLOSE := 30.0
 const NERVE_NEAR := 60.0
 
 ## --- the pebble --------------------------------------------------------------
-## What the button does now that it does not sprint. Toss a pebble and every
-## bird that hears it land goes to look -- flies there and stares at it for a
-## couple of seconds, cone and all, then goes back to its rounds.
+## The button. Neo: *"the button isn't that useful now so that people can just
+## ignore it exists."* It was a distraction -- toss a pebble and nearby birds
+## went to look at where it landed -- and it was true to the genre and almost
+## never worth pressing: the effect was a bird turning its head somewhere off
+## to the side, and the measured difficulty table was a player who NEVER
+## pressed it.
 ##
-## It is the stealth game's own verb, and the birds already had it: sprinting
-## used to make a bird come and investigate HER. The pebble turns that round,
-## so the same behaviour is something the player uses instead of something
-## that happens to them. A bird looking at a pebble is a bird not looking at
-## the gap she wants to cross -- and one thrown badly pulls the bird, and its
-## cone, straight over her.
+## Now it SHOOS. With a bird in reach the pebble flies at it, and the bird
+## takes fright and leaves the meadow -- cone and all -- and its place on the
+## patrol stays empty for a while. Hitting one that is already turning amber
+## on her cancels the spotting outright, which is the save the button exists
+## for. The bird in reach is marked while a pebble is ready, so the button
+## announces itself instead of waiting to be discovered.
 ##
-## How far ahead it lands, in the direction she is pushing (or facing).
+## With no bird in reach it is still the old distraction: it lands ahead of
+## her and any bird that hears it goes to look.
+##
+## How far a bird can be and still be hit.
+const PEBBLE_REACH := 120.0
+## How far ahead a pebble with no bird to hit lands, in the direction she is
+## pushing (or facing).
 const PEBBLE_RANGE := 80.0
-const PEBBLE_FLIGHT := 0.42
+const PEBBLE_FLIGHT := 0.22
 const PEBBLE_ARC := 16.0
 ## Birds within this of where it lands hear it.
 const PEBBLE_EARSHOT := 120.0
-## Seconds before she has another. Long enough that a bird cannot be kept
-## busy forever, which would turn the cones off.
-const PEBBLE_RECHARGE := 5.0
+## Seconds before she has another. Long enough that the birds cannot all be
+## kept away at once -- one pebble buys one gap.
+const PEBBLE_RECHARGE := 3.0
+## How long a shooed bird's place on the patrol stays empty. Three pebbles'
+## worth, so a player using the button keeps about three birds off the meadow.
+const BIRD_AWAY := 9.0
 
 ## --- scoring -----------------------------------------------------------------
 const SCORE_SPOTTED := -100
+const SCORE_SHOO := 40
 const SCORE_PER_SECOND := Vector2(5.0, 22.0)
 ## A good run. Endless, so this is a DURATION -- see normalised_score().
 ##
@@ -264,11 +309,20 @@ const SCORE_PER_SECOND := Vector2(5.0, 22.0)
 ## spotted -- they sprinted whenever they moved at full stick, and sprinting
 ## made nearby birds come and look at her. The bots never throw pebbles, so
 ## this is par for a player who never uses the button.
-const PAR_SECONDS := 120.0
+##
+## 80 since Neo asked for a faster, harder meadow and a button that matters.
+## Measured again, 30 runs each across 133 / 216 / 300 ms: a forager that uses
+## the button lasted 83s on average (median 90), one that never presses it 56s
+## (median 56), and was spotted 4.5 times a minute against 2.7. The suite's
+## own six-run tables, over four full runs, averaged 73s for the forager with
+## the button; 80 sits between the two. Par is the player who uses the
+## button, because that is the game now.
+const PAR_SECONDS := 80.0
 
 const BIRD_SCENE := preload("res://src/minigames/hush_meadow/bird.tscn")
 const PICKUP_SCENE := preload("res://src/minigames/hush_meadow/pickup.tscn")
 const PEBBLE_TEXTURE := preload("res://assets/game/hush_meadow/pebble.png")
+const TARGET_TEXTURE := preload("res://assets/game/hush_meadow/target.png")
 const DUST_TEXTURE := preload("res://assets/game/decor/dust.png")
 
 @onready var _player: TopDownPlayer = $Player
@@ -282,6 +336,10 @@ const DUST_TEXTURE := preload("res://assets/game/decor/dust.png")
 @onready var _birds_root: Node2D = $Birds
 
 var _rng := RandomNumberGenerator.new()
+## Non-zero fixes the meadow: same patches, same birds, same lanes. Only the
+## suite sets it, to compare two ways of playing on the SAME meadow -- see
+## _test_the_button_is_worth_pressing().
+var seed_override: int = 0
 
 var _intensity: float = 0.0
 var _nerve: float = 0.0
@@ -308,6 +366,10 @@ var _edge_explained: bool = false
 ## 0 just thrown, 1 ready. See PEBBLE_RECHARGE.
 var _pebble: float = 1.0
 var _pebbles_thrown: int = 0
+var _shooed: int = 0
+## One countdown per bird shooed off; each holds its place on the patrol empty.
+var _away: Array[float] = []
+var _marker: Sprite2D = null
 ## The camera's resting centre and half the screen's height, read once, so the
 ## bottom of the screen can be worked out from the zoom alone.
 var _view_centre_y: float = 135.0
@@ -330,7 +392,10 @@ var _gold_live: MeadowPickup = null
 
 
 func _ready() -> void:
-	_rng.randomize()
+	if seed_override != 0:
+		_rng.seed = seed_override
+	else:
+		_rng.randomize()
 	_player.position = START
 	_player.speed = WALK
 	# The button belongs to the pebble now; see _unhandled_input().
@@ -361,7 +426,7 @@ func _ready() -> void:
 
 
 func control_hint() -> String:
-	return "STICK  move      BUTTON  toss a pebble"
+	return "STICK  move      BUTTON  shoo a bird"
 
 
 func begin() -> void:
@@ -389,6 +454,7 @@ func _process(delta: float) -> void:
 	_tick_pebble(delta)
 	_update_concealment()
 	_update_birds(delta)
+	_update_marker()
 	if _ending:
 		return
 	_tick_patches(delta)
@@ -501,15 +567,49 @@ func _tick_pebble(delta: float) -> void:
 	_hud.set_stamina(_pebble, false)
 
 
-## Throws one if she has one. `aim` is the stick; with it centred the pebble
-## goes the way she is facing. Returns whether anything was thrown, so the
-## suite can tell a refusal from a throw.
+## The bird a pebble would go for, of those in reach: one already growing
+## suspicious of her first, then one whose cone is swinging her way, then the
+## nearest. Nearest alone was the first version, and it threw at the bird
+## beside her while a different one turned and spotted her -- the auto-aim
+## has to pick the bird that is about to cost her, because that is the one
+## the player is pressing the button about.
+func pebble_target() -> PatrolBird:
+	var best: PatrolBird = null
+	var best_d := INF
+	for bird in _birds:
+		var to_her := _player.position - bird.global_position
+		var d := to_her.length()
+		if d > PEBBLE_REACH:
+			continue
+		if bird.alert > 0.0:
+			d -= PEBBLE_REACH * 2.0
+		elif d < PatrolBird.VISION_RANGE * 1.25 and absf(bird.facing.angle_to(to_her)) \
+				< PatrolBird.VISION_HALF_ANGLE + 0.35:
+			d -= PEBBLE_REACH
+		if d < best_d:
+			best_d = d
+			best = bird
+	return best
+
+
+## Throws one if she has one: at the bird in reach if there is one, otherwise
+## `aim` -- the stick, or the way she is facing with it centred. Returns
+## whether anything was thrown, so the suite can tell a refusal from a throw.
 func toss_pebble(aim: Vector2) -> bool:
 	if _pebble < 1.0:
 		Audio.sfx(&"tick", 0.7)
 		return false
 	_pebble = 0.0
 	_pebbles_thrown += 1
+	var bird := pebble_target()
+	if bird != null:
+		# It sees the stone coming. A bird already turning amber on her stops
+		# turning the moment she throws, not when the stone arrives: from "?"
+		# to "!" is 0.2s, and a save that has to land inside that, after a
+		# human's reaction AND a flight, is a save nobody ever makes.
+		bird.flinch()
+		_throw_at(bird)
+		return true
 	if aim.length() < 0.2:
 		aim = TopDownPlayer.DIRECTIONS.get(_player.facing, Vector2.UP)
 	var landing := (_player.position + aim.normalized() * PEBBLE_RANGE).clamp(
@@ -536,6 +636,65 @@ func toss_pebble(aim: Vector2) -> bool:
 		0.0, 1.0, PEBBLE_FLIGHT)
 	tween.tween_callback(_pebble_lands.bind(carrier, stone))
 	return true
+
+
+func _throw_at(bird: PatrolBird) -> void:
+	var stone := Sprite2D.new()
+	stone.texture = PEBBLE_TEXTURE
+	stone.z_index = Z_PATCH + 2
+	stone.position = _player.position
+	_props_root.add_child(stone)
+	Audio.sfx(&"cast", 1.3)
+	var from := _player.position
+	# Homes on the bird as it flies -- a pebble that missed a bird because the
+	# bird kept moving would make the button feel broken, not hard.
+	var tween := create_tween()
+	tween.tween_method(
+		func(t: float) -> void:
+			if not is_instance_valid(bird):
+				return
+			stone.position = from.lerp(bird.global_position, t) \
+					+ Vector2(0.0, -sin(t * PI) * PEBBLE_ARC),
+		0.0, 1.0, PEBBLE_FLIGHT)
+	tween.tween_callback(_pebble_hits.bind(bird, stone))
+
+
+## The bird takes fright and leaves. Its place on the patrol stays empty for
+## BIRD_AWAY.
+##
+## The other birds do NOT come to look. They did in the first version -- the
+## commotion of a bird taking off is exactly what a bird would investigate --
+## and it made the button a trap: the spot is always within a pebble's reach
+## of her, so every shoo pulled the rest of the flock, cones first, to where
+## she was standing. Measured, a forager that used the button lived 68s
+## against 92s for one that never touched it.
+func _pebble_hits(bird: PatrolBird, stone: Sprite2D) -> void:
+	if is_instance_valid(stone):
+		stone.queue_free()
+	if not is_instance_valid(bird) or not bird in _birds or _ending:
+		return
+	_birds.erase(bird)
+	bird.shoo(_player.position)
+	_away.append(BIRD_AWAY)
+	_shooed += 1
+	_score += SCORE_SHOO
+	Audio.sfx(&"step", 1.6)
+	pop_on_player(SCORE_SHOO, "SHOO")
+	_hud.set_score(_current_score())
+
+
+## A mark on the bird a press would hit, while a pebble is ready. The button
+## should not have to be discovered.
+func _update_marker() -> void:
+	if _marker == null:
+		_marker = Sprite2D.new()
+		_marker.texture = TARGET_TEXTURE
+		_marker.z_index = Z_PATCH + 3
+		add_child(_marker)
+	var bird := pebble_target() if _pebble >= 1.0 and not _ending else null
+	_marker.visible = bird != null
+	if bird != null:
+		_marker.position = bird.global_position
 
 
 func _pebble_lands(carrier: Node2D, stone: Sprite2D) -> void:
@@ -873,15 +1032,22 @@ func _update_birds(delta: float) -> void:
 			_birds[i].queue_free()
 			_birds.remove_at(i)
 
-	var want := int(round(lerpf(BIRDS.x, BIRDS.y, _intensity)))
+	for i in range(_away.size() - 1, -1, -1):
+		_away[i] -= delta
+		if _away[i] <= 0.0:
+			_away.remove_at(i)
+	var want := int(round(lerpf(BIRDS.x, BIRDS.y, _intensity))) - _away.size()
 	while _birds.size() < want:
 		_launch_bird()
 
 	# Computed from the same callable the birds themselves read, so what the
 	# cone shows and what the meter does can never drift apart.
+	# A bird a pebble is flying at is watching the pebble. Counted as watching
+	# her, the meter kept draining at the seen rate through the whole flight:
+	# measured, the button cut spottings in half and "seen" not at all.
 	_watched = false
 	for bird in _birds:
-		if _visible_from(bird.global_position, bird.facing):
+		if not bird.is_flinching() and _visible_from(bird.global_position, bird.facing):
 			_watched = true
 			break
 
@@ -1054,6 +1220,7 @@ func _flush() -> void:
 		"dew": _dew,
 		"petals": _petals,
 		"spotted": _spotted,
+		"shooed": _shooed,
 		"nerve": _best_nerve,
 		"survived": int(_survived),
 		"crowded": _crowded_placements,

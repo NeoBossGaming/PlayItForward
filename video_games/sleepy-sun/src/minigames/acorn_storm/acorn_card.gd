@@ -61,7 +61,7 @@ func _slide_marks() -> void:
 	# falling bodies over her -- which is the draw-order rule the slide is
 	# teaching. Left on the default she was drawn UNDER both marks and
 	# vanished behind the gold disc entirely.
-	var who := figure(Vector2(206, 146), &"jump_right", 1.3, Z_FIGURE)
+	var who := figure(Vector2(206, 146), &"jump_right", 1.0, Z_FIGURE)
 
 	_slide_tick = func(t: float) -> void:
 		if not is_instance_valid(bad) or not is_instance_valid(who):
@@ -104,7 +104,7 @@ func _slide_bar() -> void:
 	art(fill)
 
 	var good := _faller(Faller.Kind.SUNFRUIT, Vector2(268, 160))
-	var who := figure(Vector2(180, 156), &"jump_right", 1.3, Z_FIGURE)
+	var who := figure(Vector2(180, 156), &"jump_right", 1.0, Z_FIGURE)
 
 	_slide_tick = func(t: float) -> void:
 		if not is_instance_valid(fill) or not is_instance_valid(good):

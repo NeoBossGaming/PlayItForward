@@ -86,13 +86,16 @@ const NO_COVER := 470.0
 enum Mode {
 	STILL,      ## never touches the controls
 	HIDE,       ## rides whatever patch it is in, and never goes looking
-	FORAGE,     ## works the meadow: cover to cover, taking the dew
+	FORAGE,     ## works the meadow: cover to cover, taking the dew, and
+	            ## pebbling any bird in reach that is about to be trouble
+	FORAGE_BARE,  ## forages the same way but never presses the button
 	PRIZE,      ## walks straight at the golden and nothing else
 }
 
 var _last_run: String = ""
 var _last_dew: int = 0
 var _last_spotted: int = 0
+var _last_shooed: int = 0
 var _runs: int = 0
 var _golden_runs: int = 0
 
@@ -123,7 +126,9 @@ func _ready() -> void:
 	_step("she rides the meadow");        await _test_she_rides_the_meadow()
 	_step("the edge bites");             await _test_the_edge_bites()
 	_step("there is no sprint");         await _test_there_is_no_sprint()
+	_step("a pebble shoos a bird");      await _test_a_pebble_shoos_a_bird()
 	_step("a pebble turns a head");      await _test_a_pebble_turns_a_head()
+	_step("the button is worth it");     await _test_the_button_is_worth_pressing()
 	_step("there is always cover");       await _test_there_is_always_cover()
 	_step("dew outpaces the rise");       await _test_dew_can_outpace_the_rise()
 	_step("a cone gives you time");       await _test_a_cone_gives_you_time()
@@ -341,7 +346,20 @@ func _test_dew_only_shows_in_cover() -> void:
 		if dew != null:
 			break
 
-	_check(dew != null, "no patch on the opening meadow carries any dew")
+	# Dew is a 55% roll per patch, so now and then the opening meadow has none
+	# she is not already standing in, and this check used to fail on the dice
+	# (seen once in about twenty runs). The rule under test is what dew does,
+	# not whether the dice dealt any -- so if they dealt none, tuck one into a
+	# patch on the field through the game's own planting call.
+	if dew == null:
+		for candidate in game._patches:
+			if field().has_point(candidate.position) \
+					and not candidate.hides(game._player.position):
+				patch = candidate
+				dew = game._tuck(candidate, MeadowPickup.Kind.DEW)
+				candidate.mark_dew()
+				break
+	_check(dew != null, "no patch on the opening meadow to put any dew in")
 	if dew == null:
 		_drop(game)
 		return
@@ -509,10 +527,78 @@ func _test_there_is_no_sprint() -> void:
 	_drop(game)
 
 
-## The button's new job. A pebble lands where she aims; a bird within earshot
-## goes to look -- flies there with its cone on it -- and there is not another
-## until it has recharged. Thrown through real input, stick then button, the
-## way a person does it.
+## The button's job. A bird in reach is marked; the press throws at it, and it
+## leaves -- even one already turning amber on her, which is the save -- and
+## its place on the patrol stays empty for BIRD_AWAY. Thrown through real
+## input, the way a person does it.
+func _test_a_pebble_shoos_a_bird() -> void:
+	var game: Node = await _start()
+	await _play(game, launch_over() + 0.3)
+	game._mercy = 0.0
+	_check(not game._birds.is_empty(), "no bird to throw a pebble at")
+	if game._birds.is_empty():
+		_drop(game)
+		return
+	var bird: PatrolBird = game._birds[0]
+	_clear_others(game, bird)
+	# Below the bird, in its sight, in the open: it is about to spot her.
+	game._player.position = Vector2(field().get_center().x, field().get_center().y)
+	bird.drift(game._player.position + Vector2(0.0, -60.0) - bird.global_position)
+	bird.face(Vector2.DOWN)
+	bird.alert = 0.6
+	var before: int = game._birds.size()
+	await _frames(1)
+	_check(game._marker != null and game._marker.visible
+			and game._marker.position.distance_to(bird.global_position) < 1.0,
+			"a bird in reach with a pebble ready is not marked -- the button has "
+			+ "to announce itself")
+
+	_hold(&"act")
+	await _frames(1)
+	_release_all()
+	_check(game._pebbles_thrown == 1,
+			"pressing the button threw %d pebbles, expected one" % game._pebbles_thrown)
+	await _play(game, float(_const("PEBBLE_FLIGHT")) + 0.1)
+	_check(not bird in game._birds, "the pebble hit the bird and it is still on patrol")
+	_check(game._shooed == 1, "shooed %d birds, expected one" % game._shooed)
+	_check(game._spotted == 0,
+			"a bird that was turning on her still spotted her after it was hit -- "
+			+ "the save the button exists for did not save")
+	await _hold_still(game, 1.0)
+	_check(game._birds.size() < before,
+			"the shooed bird's place was filled at once -- %d birds, %d before"
+			% [game._birds.size(), before])
+	await _hold_still(game, float(_const("BIRD_AWAY")) + 0.5)
+	_check(game._away.is_empty(), "a shooed bird never came back")
+	print("  shoo       hit a bird %.0fpx off mid-spotting; its place empty %.0fs"
+			% [60.0, float(_const("BIRD_AWAY"))])
+	_drop(game)
+
+
+## Plays on with her held mid-field and calm. Left alone the meadow carries
+## her off the bottom and the run ends, and a test waiting on a timer then
+## waits forever on a game that has stopped.
+func _hold_still(game: Node, seconds: float) -> void:
+	var spot: Vector2 = field().get_center()
+	var clock := 0.0
+	while clock < seconds:
+		await _frames(1)
+		clock += get_process_delta_time()
+		game._player.position = spot
+		game._nerve = 0.0
+
+
+## Every bird but `keep` sent far off, waypoints and all, so the one under test
+## is the only one in reach.
+func _clear_others(game: Node, keep: PatrolBird) -> void:
+	for other in game._birds:
+		if other != keep:
+			other.drift(Vector2(0.0, -600.0))
+
+
+## With no bird in reach the pebble is still the distraction it was. It lands
+## where she aims; a bird within earshot goes to look -- flies there with its
+## cone on it -- and there is not another until it has recharged.
 func _test_a_pebble_turns_a_head() -> void:
 	var game: Node = await _start()
 	await _play(game, launch_over() + 0.3)
@@ -522,6 +608,7 @@ func _test_a_pebble_turns_a_head() -> void:
 		_drop(game)
 		return
 	var bird: PatrolBird = game._birds[0]
+	_clear_others(game, bird)
 	var range_px: float = _const("PEBBLE_RANGE")
 	# Stand her so the pebble lands well inside the bird's earshot, in open
 	# field, to the bird's left.
@@ -563,6 +650,58 @@ func _test_a_pebble_turns_a_head() -> void:
 	print("  pebble     a bird %.0fpx away went to look; recharge %.0fs"
 			% [70.0, float(_const("PEBBLE_RECHARGE"))])
 	_drop(game)
+
+
+## Neo: "the button isn't that useful now so that people can just ignore it
+## exists." So it is measured: the same forager with and without the button.
+##
+## Asserted on how often each is SPOTTED per minute over the same opening
+## minute -- the thing the button is for -- not on survival, which one bad
+## cascade decides: the same bot averaged 69s in one batch and 123s in the
+## next. And over a fixed window, because a whole-run rate is confounded by
+## length: a bot that lives longer spends more of its run in the late game,
+## where everything is harder, and its rate climbs for that reason alone.
+##
+## Each pair is played on the SAME meadow (one seed for both runs). Unpaired,
+## the comparison could not tell a working pebble from a broken one: with the
+## pebble deliberately doing nothing, six random pairs still came out 3.3
+## against 5.1 spotted a minute, which is luck. Paired, a pebble that does
+## nothing makes two identical runs.
+##
+## Pooled over 30 unpaired runs each when this was tuned: 83s with the button,
+## 56s without; 2.7 spotted a minute against 4.5.
+func _test_the_button_is_worth_pressing() -> void:
+	const PAIRS := 8
+	const WINDOW := 60.0
+	var with_rate := 0.0
+	var bare_rate := 0.0
+	var with_held := 0.0
+	var bare_held := 0.0
+	var shooed := 0
+	for trial in PAIRS:
+		var held := await _bot(216, Mode.FORAGE, WINDOW, 7001 + trial)
+		with_held += held
+		with_rate += float(_last_spotted) / maxf(held, 1.0) * 60.0
+		shooed += _last_shooed
+		held = await _bot(216, Mode.FORAGE_BARE, WINDOW, 7001 + trial)
+		bare_held += held
+		bare_rate += float(_last_spotted) / maxf(held, 1.0) * 60.0
+	with_rate /= float(PAIRS)
+	bare_rate /= float(PAIRS)
+	with_held /= float(PAIRS)
+	bare_held /= float(PAIRS)
+	print("  button     with it  %.2f spotted/min  (%d shooed)  lasted %.0fs of %.0f"
+			% [with_rate, shooed, with_held, WINDOW])
+	print("             without  %.2f spotted/min                lasted %.0fs of %.0f"
+			% [bare_rate, bare_held, WINDOW])
+	_check(shooed >= PAIRS, "the forager hardly used the button (%d birds in %d runs)"
+			% [shooed, PAIRS])
+	_check(with_rate < bare_rate * 0.75,
+			"pressing the button only cut spottings from %.2f to %.2f a minute -- "
+			% [bare_rate, with_rate] + "a button worth that little is one people ignore")
+	_check(with_held >= bare_held,
+			"with the button the opening minute lasted %.0fs, without it %.0fs"
+			% [with_held, bare_held])
 
 
 ## The assertion this file exists for.
@@ -948,8 +1087,8 @@ func _test_the_card_shows_what_it_says() -> void:
 
 # --- the bots ----------------------------------------------------------------
 
-func _bot(reaction_ms: int, mode: Mode, limit: float) -> float:
-	var game: Node = await _start()
+func _bot(reaction_ms: int, mode: Mode, limit: float, seed_value: int = 0) -> float:
+	var game: Node = await _start(seed_value)
 	var lag := float(reaction_ms) / 1000.0
 	var decisions: Array = []           # [due_time, target node]
 	var clock := 0.0
@@ -961,8 +1100,10 @@ func _bot(reaction_ms: int, mode: Mode, limit: float) -> float:
 	game.finished.connect(func(_r: MiniGameResult) -> void: ended.append(true))
 
 	var aim_at: Node2D = null
+	var threat_since := -1.0
 	while ended.is_empty() and clock < limit and is_instance_valid(game):
 		await _frames(1)
+		_release(&"act")
 		var delta := get_process_delta_time()
 		clock += delta
 		if mode == Mode.STILL:
@@ -1004,13 +1145,27 @@ func _bot(reaction_ms: int, mode: Mode, limit: float) -> float:
 			var chosen: Variant = decisions.pop_front()[1]
 			aim_at = chosen if is_instance_valid(chosen) else null
 		_drive(game, aim_at)
+		# The button. A person sees the marked bird turning on her, or sitting
+		# on the way she is going, and presses -- a reaction time after it
+		# starts, like everything else the bot notices.
+		if mode == Mode.FORAGE:
+			var target: PatrolBird = game.pebble_target() if game._pebble >= 1.0 else null
+			if target != null and _threatens(game, target, aim_at):
+				if threat_since < 0.0:
+					threat_since = clock
+				if clock - threat_since >= lag:
+					_hold(&"act")
+					threat_since = -1.0
+			else:
+				threat_since = -1.0
 	_release_all()
 
 	var held: float = game._survived
-	_last_run = "%d dew, %d petals, %d spotted, %.1fs pinned" % [game._dew,
-			game._petals, game._spotted, game._over_edge_time]
+	_last_run = "%d dew, %d petals, %d spotted, %d shooed, %.1fs pinned" % [game._dew,
+			game._petals, game._spotted, game._shooed, game._over_edge_time]
 	_last_dew = game._dew
 	_last_spotted = game._spotted
+	_last_shooed = game._shooed
 	_runs += 1
 	_golden_runs += 1 if game._goldens > 0 else 0
 	_drop(game)
@@ -1078,6 +1233,29 @@ func _choose(game: Node, mode: Mode) -> Node2D:
 			and me.y < _edge_of(game) - EDGE_ROOM:
 		return standing
 	return goal
+
+
+## Worth a pebble: it is already suspicious of her, its cone is about to reach
+## her, or its cone lies across the way she is going. Not merely "a bird
+## nearby": the first version threw at every bird within a cone's length,
+## whichever way it faced, and was then empty-handed when one actually turned
+## on her -- a player wasting the button, which is not what the measurement
+## is for.
+func _threatens(game: Node, bird: PatrolBird, goal: Node2D) -> bool:
+	var me: Vector2 = game._player.position
+	if bird.alert > 0.0:
+		return true
+	var to_me := me - bird.global_position
+	var closing: bool = to_me.length() < PatrolBird.VISION_RANGE * 1.25 \
+			and absf(bird.facing.angle_to(to_me)) < PatrolBird.VISION_HALF_ANGLE + 0.35
+	if closing and not game._concealed:
+		return true
+	if not is_instance_valid(goal):
+		return false
+	for i in range(1, 7):
+		if bird.sees_point(me.lerp(goal.global_position, float(i) / 7.0)):
+			return true
+	return false
 
 
 ## Walks at `target`, or -- with nothing to walk at -- holds station.
@@ -1234,9 +1412,8 @@ func _steer(direction: Vector2) -> void:
 		_hold(&"move_up"); _release(&"move_down")
 	else:
 		_release(&"move_up"); _release(&"move_down")
-	# The button is left alone. It used to sprint; it tosses a pebble now, and
-	# the bots do not throw them -- so the difficulty table is a player who
-	# never uses it, which is the floor par should be set from.
+	# The button is not pressed here: the FORAGE bot throws pebbles from
+	# _bot(), at birds that threaten it, and FORAGE_BARE never does.
 
 
 # --- the guarantee, computed here --------------------------------------------
@@ -1360,8 +1537,14 @@ static func _mean(values: Array[float]) -> float:
 
 # --- plumbing ----------------------------------------------------------------
 
-func _start() -> Node:
+## `seed_value` fixes the meadow, and the engine's global randomness with it
+## (the golden's timing uses that), so two runs can be compared on the same
+## ground. Zero leaves both random.
+func _start(seed_value: int = 0) -> Node:
 	var game := (load(SCENE) as PackedScene).instantiate()
+	if seed_value != 0:
+		game.seed_override = seed_value
+		seed(seed_value)
 	add_child(game)
 	await _frames(2)
 	game.begin()

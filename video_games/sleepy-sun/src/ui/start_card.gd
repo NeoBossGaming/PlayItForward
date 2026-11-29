@@ -328,7 +328,11 @@ func slide_title(text: String, sub: String) -> void:
 ## on z 4 and its falling bodies on z 40, so a figure left on 0 is drawn UNDER
 ## the mark she is supposed to be standing on -- which is the draw-order rule
 ## the slide exists to teach, shown backwards.
-func figure(at: Vector2, clip: StringName, scale: float = 1.3,
+##
+## Scale 1 by default, as she is in play. It was 1.3, which was fine while she
+## was drawn one texel per pixel; on the chunky island art a non-integer scale
+## makes some of her 2x2 pixels 2 wide and some 3, and she shimmers.
+func figure(at: Vector2, clip: StringName, scale: float = 1.0,
 		z: int = 0) -> AnimatedSprite2D:
 	var who := AnimatedSprite2D.new()
 	who.sprite_frames = load("res://src/core/player_frames.tres")
@@ -411,7 +415,7 @@ func build_row(y: float, with_stick: bool, verb: String, what: String,
 	detail.size = Vector2(170, 16)
 	_slide.add_child(detail)
 
-	var who := figure(Vector2(392.0, y + 18.0), clip, 1.2)
+	var who := figure(Vector2(392.0, y + 18.0), clip)
 	_figures.append(who)
 
 

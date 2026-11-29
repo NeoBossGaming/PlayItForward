@@ -45,6 +45,7 @@ var _pause: float = 0.0
 var _investigating: float = 0.0
 var _investigate_point: Vector2 = Vector2.ZERO
 var _enabled: bool = true
+var _flinched: bool = false
 
 
 func _ready() -> void:
@@ -107,7 +108,7 @@ func _apply_facing() -> void:
 
 
 func _look(delta: float) -> void:
-	var seen: bool = can_see.call(global_position, facing)
+	var seen: bool = not _flinched and can_see.call(global_position, facing)
 	if seen:
 		alert = minf(alert + ALERT_RISE * delta, 1.0)
 		if alert >= 1.0:
@@ -144,6 +145,39 @@ func investigate(point: Vector2) -> void:
 	_investigate_point = point
 	_investigating = INVESTIGATE_SECONDS
 	alert = maxf(alert, 0.4)
+
+
+## A pebble is on its way: whatever it was about to notice, it does not.
+func flinch() -> void:
+	_flinched = true
+
+
+## Looking at the stone, not at her.
+func is_flinching() -> bool:
+	return _flinched
+
+
+## Hit by a pebble: it forgets her, folds its cone and flies off out of the
+## meadow, away from her and upward. The game has already taken it off the
+## patrol, so nothing reads its cone again; this is only the exit.
+func shoo(from: Vector2) -> void:
+	_enabled = false
+	alert = 0.0
+	_investigating = 0.0
+	_cone.visible = false
+	_mark.text = "!"
+	_mark.modulate = Color(1, 1, 1)
+	_sprite.speed_scale = 3.0
+	var away := global_position - from
+	if away.length_squared() < 1.0:
+		away = Vector2.UP
+	away = (away.normalized() + Vector2.UP * 1.5).normalized()
+	face(away)
+	var tween := create_tween()
+	tween.tween_property(self, "global_position", global_position + away * 220.0,
+			0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(self, "modulate:a", 0.0, 0.9)
+	tween.tween_callback(queue_free)
 
 
 ## Point it somewhere without moving it. The intro card builds a real bird to

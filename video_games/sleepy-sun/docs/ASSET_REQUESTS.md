@@ -11,11 +11,14 @@ stripped project wants, so re-running it cannot resurrect art for a parked game
 path out of `KEEP`.
 
 **Style.** Everything is drawn in the **island style** (`tools/island_art.py`,
-and "The island style" in `GAME_DESIGN.md`): bright daylight colours, a dark
+and "The island style" in `GAME_DESIGN.md`): bold daylight colours, a dark
 outline on every object, flat cel shading lit from the top-left (a base, one
-highlight band, one shadow band), and ground that is mostly one flat colour
-with a few hand-placed marks. Real art that matches those four rules will sit
-alongside the rest.
+highlight band, one shadow band), ground that is mostly one flat colour with
+hand-placed marks — and a **2 × 2 art pixel**. Every sprite is drawn at half
+the size of its canvas and doubled, so the sizes below are the canvas in game
+pixels and the drawing is half of each. Real art that follows those rules
+will sit alongside the rest; art drawn on the fine 1 × 1 grid will look like
+a different game.
 
 **Grain.** What makes a sprite read as pixel art is how often the colour
 changes along a row, not how many colours it has. Fine random grain is what a
@@ -28,14 +31,15 @@ Palette, if you want real art to sit alongside the rest:
 
 | Role | Hex |
 |---|---|
-| Water | `#3A9CE2` |
-| Water, light / foam | `#6AC2F4` / `#ECFAFF` |
-| Grass | `#68C44C` |
-| Grass, light / dark | `#96DE62` / `#4AA646` |
-| Sand | `#FADE96` |
-| Leaf (pads) | `#54BE54` |
-| Gold | `#FFCC40` |
-| Ink / outline | `#2E1E34` |
+| Water | `#287CD8` |
+| Water, light / foam | `#56AAF0` / `#ECF8FF` |
+| Grass | `#54AC40` |
+| Grass, light / dark | `#82CC52` / `#3A8C3A` |
+| Meadow (Hush) | `#68A83C` |
+| Sand | `#EECC7C` |
+| Leaf (pads) | `#3EA046` |
+| Gold | `#FCC430` |
+| Ink / outline | `#1E1626` |
 
 ---
 
@@ -66,7 +70,7 @@ set mirrored. Neo's originals are untouched in `assets/player_sprite/`, and
 
 | Path | Size | Frames | Notes |
 |---|---|---|---|
-| `assets/game/player/{idle,walk,jump}_*.png` | 24×40 | 33 | Drawn at **scale 1** — she used to be 32×32 at 1.5×, so her pixels were half again everyone else's. Keep the canvas and keep the soles on **row 39**: `src/core/player.tscn` offsets the sprite so that row sits on the node origin. In the airborne jump frame the legs must stay **visible below the skirt** and the hem should lift; hiding the legs is what made an early jump read as a legless smear. |
+| `assets/game/player/{idle,walk,jump}_*.png` | 32×48 | 33 | Drawn **16×24 and doubled**, like everything else, and shown at scale 1. Keep the canvas and keep the soles on **game rows 44–45** (art row 22): `src/core/player.tscn` offsets the sprite so they sit on the node origin. Keep her sturdy rather than chibi — a head about two-fifths of her height, dot eyes, no blush. In the airborne jump frame the legs must stay **visible below the skirt** and the hem should lift; hiding the legs is what made an early jump read as a legless smear. |
 
 The jump is also **posed in code** — squash, stretch, lean and a landing
 squash on top of the drawn frames, all relative to the scene's scale.
@@ -85,7 +89,7 @@ else is scenery.
 | `assets/game/acorn_storm/clearing.png` | 160×160 | The ground, tiled. 160 rather than 32 for the reason the river's water is 192: a small tile across a wide field is a visible grid that no amount of detail inside one tile hides. Draw it in **shapes**: a few broad, irregular swathes of slightly lighter and darker grass, close in value, then a scatter of small deliberate tufts. Two ways to get it wrong, both already shipped once: round hard-edged blobs (the first version — tiled, it read as a pond full of lily pads) and fine single-pixel strokes (the second — mean run 2.0 px, which reads as a photograph, and Neo said so). Stretch the swathes sideways, like grass combed by wind. The suite asserts a **mean run of ≥ 10 px** along rows; see "Grain" above. |
 | `assets/game/acorn_storm/canopy_shade.png` | 224×224 | Dappled light through the leaves, at low contrast, drifting with the wind. **Keep it 224, not 160.** A different tile size from the ground, moving at a different rate, is the entire anti-repetition mechanism; match them and the grid comes back. Keep it **light**: at its first strength it turned the whole clearing into a dark green soup that the player and both ground marks had to fight to be seen against, and the marks are the game. Two or three **hard alpha steps** with an ordered (Bayer) dither between them, not a smooth airbrushed falloff; asserted at ≥ 10 px mean run. |
 | `assets/game/acorn_storm/burst.png` | 24×24 | A soft white disc, tinted in code, for a catch and for a hit. Deliberately neither mark's shape: the moment something resolves should not look like the moment something is warned about. |
-| `assets/game/acorn_storm/squirrel.png` | 16×14 | Pops out of the canopy above where an acorn is coming from, for about half a second. The ground mark says where it will land; this says where it came from. |
+| `assets/game/acorn_storm/squirrel.png` | 22×16 | Pops out of the canopy above where an acorn is coming from, for about half a second. The ground mark says where it will land; this says where it came from. |
 | `assets/game/acorn_storm/rock.png` | 22×16 | Scenery in the clearing. Purely decorative — nothing collides with it. |
 | `assets/game/ui/icon_leaf.png` | 9×9 | Sits beside the vitality bar so the bar never needs a word. It replaced a two-leaf sprout that, at nine pixels, looked like an aerial. |
 
