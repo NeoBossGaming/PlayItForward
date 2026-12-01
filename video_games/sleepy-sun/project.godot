@@ -20,6 +20,7 @@ config/icon="res://icon.svg"
 Audio="*res://src/autoload/audio.gd"
 Save="*res://src/autoload/save_data.gd"
 Dev="*res://src/autoload/dev.gd"
+Loader="*res://src/autoload/loader.gd"
 
 [display]
 

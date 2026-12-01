@@ -638,7 +638,7 @@ func _on_run_finished(result: MiniGameResult) -> void:
 		# the last player has walked off and whoever presses now probably
 		# needs the controls explained -- see StartCard.note_idle().
 		StartCard.note_idle(Time.get_ticks_msec() - shown_at)
-		get_tree().reload_current_scene())
+		Loader.reload())
 	var held := int(result.stats.get("survived", 0))
 	card.show_run("RIVERLEAP", result.score, [
 		["held on", "%d:%02d" % [held / 60, held % 60]],

@@ -23,7 +23,7 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"restart"):
 		Engine.time_scale = 1.0
-		get_tree().reload_current_scene()
+		Loader.reload()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"slowmo"):
 		Engine.time_scale = 1.0 if Engine.time_scale < 1.0 else SLOW_SCALE
@@ -71,7 +71,7 @@ func _cycle_game() -> void:
 	StartCard.tutorial_seen = false
 	Engine.time_scale = 1.0
 	print("game: %s" % next.get_file().get_basename())
-	get_tree().change_scene_to_file(next)
+	Loader.change_to(next)
 
 
 ## Every minigame, sorted, as scene paths.

@@ -827,10 +827,18 @@ func _time_card() -> float:
 	var done: Array = []
 	card.finished.connect(func() -> void: done.append(true))
 	card.play()
+
+	# Timed from the moment the card OPENS -- its first slide or its first
+	# beat -- not from play(). Before that it is settling behind the loading
+	# curtain, which runs on the wall clock (it is measuring the machine), and
+	# under --fixed-fps a quarter of a wall second is dozens of game seconds:
+	# timed from play(), every card here "took" thirty.
 	var seconds := 0.0
-	while done.is_empty() and seconds < 30.0:
+	var wall := Time.get_ticks_msec()
+	while done.is_empty() and seconds < 30.0 and Time.get_ticks_msec() - wall < 15000:
 		await _frames(1)
-		seconds += get_process_delta_time()
+		if is_instance_valid(card) and card.opened:
+			seconds += get_process_delta_time()
 	_check(done.size() == 1,
 			"the card reported %d times, expected exactly one" % done.size())
 	return seconds

@@ -28,7 +28,30 @@ const BEAT := 0.7
 ## assumed to be a different person. See `tutorial_seen`.
 const STRANGER_AFTER_MS := 30000
 
-## Survives `reload_current_scene()`, which is how replay works, so a retry
+## The most one frame may move the card's clocks. A stall -- a shader compiling
+## on first use, a texture uploading -- used to hand the card one enormous
+## `delta`, and the slide clock spent it: a half-second hitch took half a
+## second off the first slide, and a long one skipped the slide unseen. With
+## this a stall pauses the lesson rather than eating it.
+const MAX_STEP := 0.1
+
+## Settling, which happens behind the LoadCurtain before the lesson starts:
+## this many frames in a row at most SETTLE_FRAME_MS apart, never waiting more
+## than SETTLE_MAX (wall-clock seconds -- it is measuring the machine, so it
+## reads the machine's clock). No minimum: a warm machine settles in about a
+## tenth of a second and should not be made to wait for show.
+const SETTLE_FRAMES := 6
+const SETTLE_FRAME_MS := 50.0
+const SETTLE_MAX := 3.0
+## Where every texture the games draw lives; all of them are drawn once while
+## settling. One folder, about a hundred small sprites -- cheaper than keeping
+## a per-game list that a new sprite would silently fall out of.
+const WARM_DIR := "res://assets/game"
+const WARM_TEXT := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-x:.!?%,'/ "
+const WARM_VARIATIONS: Array[StringName] = [&"", &"Display", &"Title", &"Heading",
+		&"Score", &"Body", &"Small", &"ScorePop"]
+
+## Survives a scene reload (`Loader.reload()`, which is how replay works), so a retry
 ## goes straight to the countdown instead of re-teaching someone who just
 ## played. It is per-process, NOT saved to disk: a player returning tomorrow
 ## is still a stranger to the controls.
@@ -48,6 +71,14 @@ var _root: Control
 var _skippable: bool = false
 var _skipped: bool = false
 var _clock: float = 0.0
+## Drawn once under the curtain, then freed. Kept so the suite can count it.
+var _warm: Node2D = null
+var warmed_textures: int = 0
+## Set when the first slide goes up, and `opened` when the card first shows
+## anything at all -- a slide or the countdown. The suite checks `opened` stays
+## false for as long as any of the LoadCurtain is on screen.
+var lesson_started: bool = false
+var opened: bool = false
 var _button_marks: Array[TextureRect] = []
 var _stick_marks: Array[TextureRect] = []
 var _arrows: Array[TextureRect] = []
@@ -88,8 +119,13 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+## A frame's worth of card time, never more than MAX_STEP.
+static func step(delta: float) -> float:
+	return minf(delta, MAX_STEP)
+
+
 func _process(delta: float) -> void:
-	_clock += delta
+	_clock += step(delta)
 	if _slide_tick.is_valid():
 		_slide_tick.call(_clock)
 	# One cycle drives the whole card, so the button, the stick and the figures
@@ -135,6 +171,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Awaited by the game, which does not start until this returns.
 func play() -> void:
 	_build()
+	await _settle()
 	if not tutorial_seen and slide_count() > 0:
 		tutorial_seen = true
 		await _teach()
@@ -152,6 +189,8 @@ func play() -> void:
 ## Each slide holds briefly and hands over to the next, and any press skips
 ## the lot.
 func _teach() -> void:
+	lesson_started = true
+	opened = true
 	_root.modulate.a = 0.0
 	create_tween().tween_property(_root, "modulate:a", 1.0, 0.25)
 	_skippable = true
@@ -171,13 +210,98 @@ func _teach() -> void:
 			if not is_inside_tree():
 				return
 			await get_tree().process_frame
-			waited += get_process_delta_time()
+			waited += step(get_process_delta_time())
 		if _skipped:
 			break
 		if index < count - 1:
 			await _fade_slide(0.14)
 	_skippable = false
 	await _fade_lesson()
+
+
+## The first seconds of a scene, spent behind the LoadCurtain: everything the
+## game will draw is drawn once, so the GPU compiles and uploads it now rather
+## than in the middle of a slide or a hop, and the lesson waits until frames
+## are coming steadily. On a warm machine that is a few frames; on a cold one
+## it is exactly the stutter that used to eat the first slide.
+func _settle() -> void:
+	Loader.cover(true)
+	_warm_up()
+	# Drawn for two frames and gone. A first draw is all the GPU needs; left
+	# up, a hundred sprites made EVERY frame heavy, and on a slow renderer the
+	# settle then waited out its whole maximum for frames it was slowing down
+	# itself -- the curtain sat over a replay for three seconds.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	if is_instance_valid(_warm):
+		_warm.queue_free()
+	_warm = null
+	var start := Time.get_ticks_usec()
+	var last := start
+	var calm := 0
+	while true:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		var now := Time.get_ticks_usec()
+		calm = calm + 1 if float(now - last) / 1000.0 <= SETTLE_FRAME_MS else 0
+		last = now
+		var waited := float(now - start) / 1000000.0
+		if calm >= SETTLE_FRAMES or waited >= SETTLE_MAX:
+			break
+	Loader.lift()
+	# And nothing starts until it is gone. Starting at once put the first
+	# beat of the countdown, its pop included, behind a curtain still fading.
+	var lifted := Time.get_ticks_msec()
+	while Loader.opacity() > 0.0 and Time.get_ticks_msec() - lifted < 1000:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+
+
+## One of every texture, one label per font variation holding every glyph the
+## games print, and one polygon (the birds' cones are polygons) -- on this
+## card's layer, which is under the curtain, so none of it is ever seen.
+func _warm_up() -> void:
+	_warm = Node2D.new()
+	# All but invisible even without the curtain over it. Not zero: a zero
+	# alpha could be skipped, and then nothing would be warmed at all. A replay
+	# loads from cache in a frame, so the first frames of the warm-up can land
+	# while the curtain is still fading in -- and at full alpha a collage of
+	# every sprite in the game showed through it.
+	_warm.modulate.a = 0.02
+	add_child(_warm)
+	warmed_textures = 0
+	for path in _textures_under(WARM_DIR):
+		var sprite := Sprite2D.new()
+		sprite.texture = load(path)
+		sprite.position = Vector2(240, 135)
+		_warm.add_child(sprite)
+		warmed_textures += 1
+	for variation in WARM_VARIATIONS:
+		var text := label(variation, Color.WHITE)
+		text.text = WARM_TEXT
+		_warm.add_child(text)
+	var cone := Polygon2D.new()
+	cone.polygon = PackedVector2Array([Vector2(240, 135), Vector2(200, 60), Vector2(280, 60)])
+	cone.color = Color(1, 1, 1, 0.13)
+	_warm.add_child(cone)
+
+
+## Every texture under `dir`, by resource path. ResourceLoader rather than
+## DirAccess: in an exported build the .png files are not on disk under their
+## own names, and DirAccess would find only their .import stubs.
+static func _textures_under(dir: String) -> PackedStringArray:
+	var found := PackedStringArray()
+	for entry in ResourceLoader.list_directory(dir):
+		var path := dir.path_join(entry)
+		if entry.ends_with("/"):
+			found.append_array(_textures_under(path.trim_suffix("/")))
+		elif entry.get_extension() == "png" and ResourceLoader.exists(path):
+			found.append(path)
+	return found
 
 
 ## Clears whatever the last slide left and builds the next one.
@@ -221,6 +345,7 @@ func _fade_lesson() -> void:
 
 ## Three low beats and a higher, longer release -- the shape of a start light.
 func _count_in() -> void:
+	opened = true
 	for n in [3, 2, 1]:
 		Audio.sfx(&"count")
 		_punch("%d" % n, Color(1, 0.92, 0.66))

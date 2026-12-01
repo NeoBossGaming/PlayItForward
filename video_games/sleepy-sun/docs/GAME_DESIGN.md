@@ -431,6 +431,48 @@ enough that whoever presses next is probably a different person. A cabinet runs
 all day, so a flag set once per process would teach the first player of the
 morning and nobody else.
 
+### A load never freezes the screen
+
+Neo: *"make it so when lagi loading the animations all work correct."* Every
+way into a game — a replay from the results card, F5, F4 — used to be
+`reload_current_scene()` or `change_scene_to_file()`: a load on the main
+thread, during which nothing on screen moves. And the first seconds of a scene
+are when a GPU compiles shaders and uploads textures on first use, so the
+stalls landed on the card: the slide clock counted a stalled frame's whole
+`delta`, and a long stall took the first slide off the screen unseen.
+
+So a scene change is two halves now, and something is animating through both:
+
+- **`Loader` (an autoload) loads on a background thread** behind the
+  `LoadCurtain`: the night-blue backdrop, the girl running on the spot, three
+  dots taking turns. The main thread is free, so the curtain keeps moving.
+  `Loader.reload()` and `Loader.change_to(path)` are the only scene changes in
+  the project; `tests/loading_test.gd` scans the source to keep it that way.
+- **The curtain animates on the wall clock, not on `delta`.** Loading is
+  exactly when frames stall, and an animation stepped by `delta` freezes and
+  then sprints, or (stepped per frame) crawls. Read from the clock, every
+  frame that is drawn shows the pose that belongs to that moment.
+- **The new game's card settles behind the curtain before anything starts.**
+  It draws every texture under `assets/game/`, a label in each font variation
+  holding every glyph the games print, and a polygon, for two frames at a
+  near-zero alpha — so the GPU's first-use work happens now, not in the middle
+  of a slide or a hop — then waits for six frames in a row under 50 ms (three
+  seconds at most) and lifts the curtain. The lesson or countdown starts only
+  once the curtain is fully gone; starting at the lift put the first "3" behind
+  a curtain still fading out.
+- **One frame can move the card's clocks at most 0.1 s** (`StartCard.step()`),
+  the results card's pulse too. A stall now pauses the lesson instead of
+  eating it.
+
+Two things the captures caught: a replay loads from cache in a frame, so the
+warm-up first drew while the curtain was still fading in and a collage of every
+sprite in the game showed through it (the curtain now snaps opaque when the
+warm-up begins, and the warm-up is drawn nearly transparent anyway); and the
+warm-up left on screen made every frame heavy, so on a slow renderer "steady
+frames" never came and the curtain sat over a replay for its full three
+seconds (it is drawn for two frames now, then removed, and only then is
+steadiness measured).
+
 ### The folder name is load-bearing
 
 **One game per folder under `src/minigames/`, in a scene named after its
@@ -1949,6 +1991,25 @@ about to reach it, or one whose cone lies across its route — a reaction time
 after the threat appears. An earlier version threw at any bird nearby and was
 empty-handed when one turned on it. `FORAGE_BARE` forages the same way and
 never presses the button.
+
+### A suite for loading
+
+`tests/loading_test.gd` holds the three things "the animations keep working
+while it loads" needs: no script outside `Loader` changes scene (a source
+scan, because the obvious line in a new game's replay handler works, passes
+that game's suite, and freezes the screen); a two-second frame moves the card's
+clocks by no more than `MAX_STEP`; and a real load of Riverleap keeps the
+curtain up and showing several poses of the running girl, warms every texture
+under `assets/game/`, and the card shows nothing until the curtain is entirely
+gone. Each was verified by breaking it: no cap, a synchronous load with no
+curtain, and a card that lifts the curtain without settling or starts while it
+is still fading.
+
+Its waits are wall-clock waits, because the curtain and the settle measure the
+machine. For the same reason the two suites that time the intro card now time
+it from the moment it **opens**: under `--fixed-fps` a quarter of a wall second
+of settling is dozens of game seconds, and timed from `play()` every card
+"took" thirty.
 
 ### And a third suite, for what sits between them
 

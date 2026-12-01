@@ -28,6 +28,11 @@ godot --path . src/minigames/acorn_storm/acorn_storm.tscn
 **Debug keys**, in debug builds only: **F5** restarts instantly, **F4** switches
 to the next game, **F3** toggles slow motion.
 
+Every scene change — those keys, and **replay** from the results card — loads
+in the background behind a short loading screen (the girl running on the
+spot), so nothing freezes while a game loads. See "A load never freezes the
+screen" in the design doc.
+
 ## Riverleap — *hop*
 
 The sun slept through the dawn, and it has always woken to the river chimes. The

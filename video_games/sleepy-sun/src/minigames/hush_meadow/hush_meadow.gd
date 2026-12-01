@@ -1280,7 +1280,7 @@ func _on_run_finished(result: MiniGameResult) -> void:
 	var shown_at := Time.get_ticks_msec()
 	card.replay.connect(func() -> void:
 		StartCard.note_idle(Time.get_ticks_msec() - shown_at)
-		get_tree().reload_current_scene())
+		Loader.reload())
 	var held := int(result.stats.get("survived", 0))
 	card.show_run("HUSH MEADOW", result.score, [
 		["kept nerve", "%d:%02d" % [held / 60, held % 60]],
