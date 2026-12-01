@@ -289,8 +289,68 @@ const PEBBLE_RECHARGE := 3.0
 ## worth, so a player using the button keeps about three birds off the meadow.
 const BIRD_AWAY := 9.0
 
+## --- the hawk ----------------------------------------------------------------
+## Neo: *"I think the third game is not challenging enough could you add
+## something that makes it more challenging starting like after 1.5 minutes
+## ... a new mechanic or something a bigger challenge to steeper the
+## difficulty curve."*
+##
+## A minute and a half in, a hawk takes the sky. Its shadow circles the
+## meadow, and every few seconds it HUNTS: a strike mark follows her for a
+## moment, LOCKS where she is, tightens, and the hawk comes down on it. Caught
+## in the open inside the ring is the most expensive thing in the game. In
+## grass, the hawk cannot see her; outside the ring, it misses.
+##
+## Why this and not more of what was there. Everything already in the game
+## had been tuned to be answered by the pebble or by walking, so turning those
+## up made the late game longer to play out but not different. The hawk asks a
+## question nothing else does -- where is the nearest grass RIGHT NOW, and can
+## I reach it in a second -- and the pebble is no answer to it: a hawk is
+## too high to hit. It also pulls against the birds: the fastest way out of a
+## ring is often straight across a cone.
+##
+## It keeps the shared rules. It is marked on the ground before it lands and
+## the tightening is the clock (§5, "a thing that is about to happen is marked
+## on the ground"); the mark is the same hot red ring with ticks as Riverleap's
+## heron, so a player who has met one has met both. And a locked mark makes a
+## promise and keeps it: it rides the meadow from the moment it locks, and
+## never chases.
+##
+## Seconds of PLAY (after the launch) before it arrives.
+const HAWK_FROM := 90.0
+## Seconds between hunts: at its debut, and HAWK_RAMP seconds later.
+const HAWK_GAP := Vector2(10.0, 5.0)
+const HAWK_RAMP := 75.0
+## The mark follows her this long, then locks; then this long until the dive.
+## The lock window is the dodge: out of a 50px ring from its centre at walking
+## pace is 0.45s, plus a slow human's 0.30s, inside 0.85s -- so the open-ground
+## escape is always there, just, and grass is the easier answer when it is
+## close.
+##
+## First drafted at 0.7s + 1.0s and a 42px ring, and it was a hawk in name
+## only: a bot reacting at 133ms was never once caught, and a run went on
+## LONGER with it than without, because hiding from it walked the bot into
+## grass with dew in it. The window has to be tight enough that the escape is
+## a thing you do, not a thing you have time to think about.
+const HAWK_CIRCLE := 0.6
+const HAWK_LOCK := 0.85
+## The very first hunt follows her for longer: it is the lesson.
+const HAWK_FIRST_CIRCLE := 1.6
+const HAWK_RADIUS := 50.0
+## More than a spotting (0.25): it is the bigger threat, and it is avoidable
+## in two different ways.
+const HAWK_NERVE := 0.32
+## From here each hunt drops a second mark where she is heading, so the
+## obvious escape is the one already taken; from HAWK_TRIO_FROM a third, off
+## to her side.
+const HAWK_PAIR_FROM := 110.0
+const HAWK_TRIO_FROM := 150.0
+const HAWK_PAIR_LEAD := 72.0
+
 ## --- scoring -----------------------------------------------------------------
 const SCORE_SPOTTED := -100
+const SCORE_SNATCHED := -150
+const SCORE_HAWK_DODGE := 40
 const SCORE_SHOO := 40
 const SCORE_PER_SECOND := Vector2(5.0, 22.0)
 ## A good run. Endless, so this is a DURATION -- see normalised_score().
@@ -317,12 +377,24 @@ const SCORE_PER_SECOND := Vector2(5.0, 22.0)
 ## own six-run tables, over four full runs, averaged 73s for the forager with
 ## the button; 80 sits between the two. Par is the player who uses the
 ## button, because that is the game now.
-const PAR_SECONDS := 80.0
+##
+## 75 once the hawk hunts from 90s: 30 runs with the button at 133 / 216 /
+## 300 ms averaged 76s (median 76), against 83 (median 90) without it. Twelve
+## of the thirty reached the hawk; the slow ones were snatched three times.
+const PAR_SECONDS := 75.0
 
 const BIRD_SCENE := preload("res://src/minigames/hush_meadow/bird.tscn")
 const PICKUP_SCENE := preload("res://src/minigames/hush_meadow/pickup.tscn")
 const PEBBLE_TEXTURE := preload("res://assets/game/hush_meadow/pebble.png")
 const TARGET_TEXTURE := preload("res://assets/game/hush_meadow/target.png")
+const HAWK_MARK_TEXTURE := preload("res://assets/game/hush_meadow/hawk_mark.png")
+const HAWK_TEXTURE := preload("res://assets/game/hush_meadow/hawk.png")
+const HAWK_SHADOW_TEXTURE := preload("res://assets/game/hush_meadow/hawk_shadow.png")
+## The ring lies on the ground: over the cover disc and the props, under her
+## and the grass. The hawk itself comes down over everything.
+const Z_HAWK_MARK := 7
+const Z_HAWK_SHADOW := 3
+const Z_HAWK := 40
 const DUST_TEXTURE := preload("res://assets/game/decor/dust.png")
 
 @onready var _player: TopDownPlayer = $Player
@@ -370,6 +442,19 @@ var _shooed: int = 0
 ## One countdown per bird shooed off; each holds its place on the patrol empty.
 var _away: Array[float] = []
 var _marker: Sprite2D = null
+## The suite turns the hawk off to measure what it adds, on the same meadow.
+var hawk_enabled: bool = true
+var _hawk_rng := RandomNumberGenerator.new()
+var _hawk_up: bool = false
+var _hawk_next: float = 0.0
+var _hawk_hunts: int = 0
+var _hawk_shadow: Sprite2D = null
+var _hawk_circle: float = 0.0
+## One entry per mark on the ground: {mark: Sprite2D, age: float,
+## circle: float, lead: Vector2, locked: bool}.
+var _strikes: Array[Dictionary] = []
+var _snatched: int = 0
+var _hawk_dodged: int = 0
 ## The camera's resting centre and half the screen's height, read once, so the
 ## bottom of the screen can be worked out from the zoom alone.
 var _view_centre_y: float = 135.0
@@ -396,6 +481,9 @@ func _ready() -> void:
 		_rng.seed = seed_override
 	else:
 		_rng.randomize()
+	# Its own stream, so the meadow before it arrives is the same meadow with
+	# it or without it -- which is what lets the suite pair runs.
+	_hawk_rng.seed = _rng.seed + 7
 	_player.position = START
 	_player.speed = WALK
 	# The button belongs to the pebble now; see _unhandled_input().
@@ -455,6 +543,7 @@ func _process(delta: float) -> void:
 	_update_concealment()
 	_update_birds(delta)
 	_update_marker()
+	_tick_hawk(delta)
 	if _ending:
 		return
 	_tick_patches(delta)
@@ -719,6 +808,157 @@ func _pebble_lands(carrier: Node2D, stone: Sprite2D) -> void:
 	fade.tween_interval(1.2)
 	fade.tween_property(stone, "modulate:a", 0.0, 0.5)
 	fade.tween_callback(carrier.queue_free)
+
+
+## --- the hawk ----------------------------------------------------------------
+
+func hawk_gap() -> float:
+	var t := clampf((play_time() - HAWK_FROM) / HAWK_RAMP, 0.0, 1.0)
+	return lerpf(HAWK_GAP.x, HAWK_GAP.y, t)
+
+
+func _tick_hawk(delta: float) -> void:
+	if not hawk_enabled or not sequence_started() or _ending:
+		return
+	var t := play_time()
+	if t < HAWK_FROM:
+		return
+	if not _hawk_up:
+		_hawk_up = true
+		_hawk_next = t + 2.0
+		_hud.toast("A HAWK IS HUNTING", Color(1, 0.62, 0.5), 1.6)
+		Audio.sfx(&"spotted", 0.6)
+		_hawk_shadow = Sprite2D.new()
+		_hawk_shadow.texture = HAWK_SHADOW_TEXTURE
+		_hawk_shadow.z_index = Z_HAWK_SHADOW
+		_hawk_shadow.modulate = Color(1, 1, 1, 0.0)
+		add_child(_hawk_shadow)
+		create_tween().tween_property(_hawk_shadow, "modulate:a", 1.0, 1.0)
+	_circle_shadow(delta)
+	# Never while she is stunned or under the mercy that follows a spotting:
+	# a ring she cannot walk out of is not a choice she gets to make.
+	if t >= _hawk_next and _stun <= 0.0 and _mercy <= 0.0:
+		_hunt()
+		_hawk_next = t + hawk_gap()
+	for strike in _strikes.duplicate():
+		_tick_strike(strike, delta)
+
+
+## The hawk's shadow, circling high over the meadow between hunts -- the
+## warning that it is up there, so the first ring is never a surprise.
+func _circle_shadow(delta: float) -> void:
+	_hawk_circle += delta * 0.9
+	var centre := Vector2(240, 150)
+	_hawk_shadow.position = centre + Vector2(cos(_hawk_circle) * 150.0,
+			sin(_hawk_circle) * 70.0)
+	_hawk_shadow.rotation = _hawk_circle + PI
+	_hawk_shadow.visible = _strikes.is_empty()
+
+
+func _hunt() -> void:
+	_hawk_hunts += 1
+	var circle := HAWK_FIRST_CIRCLE if _hawk_hunts == 1 else HAWK_CIRCLE
+	_add_strike(Vector2.ZERO, circle)
+	if play_time() >= HAWK_PAIR_FROM:
+		var heading := _player.velocity.normalized()
+		if heading.length_squared() < 0.01:
+			heading = Vector2.RIGHT.rotated(_hawk_rng.randf() * TAU)
+		_add_strike(heading * HAWK_PAIR_LEAD, circle)
+		if play_time() >= HAWK_TRIO_FROM:
+			var side := 1.0 if _hawk_rng.randf() < 0.5 else -1.0
+			_add_strike(heading.orthogonal() * side * HAWK_PAIR_LEAD, circle)
+	Audio.sfx(&"shake", 0.7)
+
+
+func _add_strike(lead: Vector2, circle: float) -> void:
+	var mark := Sprite2D.new()
+	mark.texture = HAWK_MARK_TEXTURE
+	mark.z_index = Z_HAWK_MARK
+	mark.position = _strike_follow(lead)
+	# On the ground, so it is carried by the meadow like everything else there.
+	_props_root.add_child(mark)
+	_strikes.append({"mark": mark, "age": 0.0, "circle": circle, "lead": lead,
+			"locked": false})
+
+
+## Where a following mark sits: on her, or `lead` ahead of her, kept on the
+## field.
+func _strike_follow(lead: Vector2) -> Vector2:
+	return (_player.position + lead).clamp(FIELD.position,
+			Vector2(FIELD.end.x, edge_y()))
+
+
+func _tick_strike(strike: Dictionary, delta: float) -> void:
+	var mark: Sprite2D = strike["mark"]
+	strike["age"] = float(strike["age"]) + delta
+	var age: float = strike["age"]
+	var circle: float = strike["circle"]
+	if age < circle:
+		# Following: pale and wide, still choosing.
+		mark.position = _strike_follow(strike["lead"])
+		mark.modulate = Color(1, 1, 1, 0.55)
+		mark.scale = Vector2.ONE * 1.35
+		return
+	if not strike["locked"]:
+		strike["locked"] = true
+		Audio.sfx(&"tick", 0.6)
+	# Locked: solid, and tightening onto the spot -- the tightening is the clock.
+	var k := clampf((age - circle) / HAWK_LOCK, 0.0, 1.0)
+	mark.modulate = Color(1, 1, 1, 1)
+	mark.scale = Vector2.ONE * lerpf(1.2, 1.0, k)
+	if k >= 1.0:
+		_strike(strike)
+
+
+func _strike(strike: Dictionary) -> void:
+	_strikes.erase(strike)
+	var mark: Sprite2D = strike["mark"]
+	var at := mark.position
+	_dive_at(at)
+	var fade := create_tween()
+	fade.tween_property(mark, "modulate:a", 0.0, 0.3)
+	fade.tween_callback(mark.queue_free)
+	if _ending or not running:
+		return
+	var inside := _player.position.distance_to(at) <= HAWK_RADIUS
+	if inside and not _concealed and _mercy <= 0.0:
+		_snatch()
+	elif not inside or _concealed:
+		_hawk_dodged += 1
+		_score += SCORE_HAWK_DODGE
+		pop(at, SCORE_HAWK_DODGE, 1, "HIDDEN" if inside else "MISSED")
+		_hud.set_score(_current_score())
+
+
+## What it costs: more than a spotting, and the same stun and mercy.
+func _snatch() -> void:
+	_snatched += 1
+	_mercy = MERCY_SECONDS
+	_stun = STUN_SECONDS + 0.2
+	_nerve = minf(_nerve + HAWK_NERVE, 1.0)
+	_score += SCORE_SNATCHED
+	Audio.sfx(&"hit")
+	Juice.flash(self, Color(1, 0.35, 0.3, 0.45))
+	_camera.kick(1.0)
+	pop_on_player(SCORE_SNATCHED, "SNATCHED")
+	_hud.set_score(_current_score())
+	_player.freeze()
+
+
+## The hawk itself, for a moment: down through the mark and away.
+func _dive_at(at: Vector2) -> void:
+	var hawk := Sprite2D.new()
+	hawk.texture = HAWK_TEXTURE
+	hawk.z_index = Z_HAWK
+	hawk.position = at + Vector2(-70, -90)
+	hawk.rotation = Vector2(70, 90).angle() + PI * 0.5
+	add_child(hawk)
+	var dive := create_tween()
+	dive.tween_property(hawk, "position", at, 0.14).set_ease(Tween.EASE_IN)
+	dive.tween_property(hawk, "position", at + Vector2(80, -100), 0.3) \
+			.set_ease(Tween.EASE_OUT)
+	dive.parallel().tween_property(hawk, "modulate:a", 0.0, 0.3)
+	dive.tween_callback(hawk.queue_free)
 
 
 ## --- cover -------------------------------------------------------------------
@@ -1221,6 +1461,7 @@ func _flush() -> void:
 		"petals": _petals,
 		"spotted": _spotted,
 		"shooed": _shooed,
+		"snatched": _snatched,
 		"nerve": _best_nerve,
 		"survived": int(_survived),
 		"crowded": _crowded_placements,

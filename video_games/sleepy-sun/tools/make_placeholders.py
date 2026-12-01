@@ -121,6 +121,7 @@ KEEP = {
     "hush_meadow/dew.png", "hush_meadow/dew_gold.png",
     "hush_meadow/petal.png", "hush_meadow/hedge.png", "hush_meadow/rock.png",
     "hush_meadow/mote.png", "hush_meadow/pebble.png", "hush_meadow/target.png",
+    "hush_meadow/hawk_mark.png", "hush_meadow/hawk.png", "hush_meadow/hawk_shadow.png",
     "ui/icon_eye.png",
     "ui/icon_flag.png", "ui/icon_clock.png", "ui/pip.png",
     "ui/heart_full.png", "ui/heart_half.png", "ui/heart_empty.png",

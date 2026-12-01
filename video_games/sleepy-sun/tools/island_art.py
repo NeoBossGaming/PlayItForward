@@ -1168,9 +1168,87 @@ def hush_items(save):
     save(fit(lined, 17, 17), "hush_meadow/target.png")
 
 
+def hawk_art(save):
+    """The hawk that hunts the meadow from a minute and a half in.
+
+    Its strike mark is the same symbol as Riverleap's heron dive -- a hot red
+    ring lined in ink on both sides, with four reticle ticks, round a dim pool
+    -- so a player who has learned one has learned both. Drawn so the red ring
+    sits on the hawk's catch radius (42 game px) at scale 1, which is the
+    scale the mark tightens to the instant the hawk comes down.
+    """
+    S = 48
+    c = S / 2.0
+    img = blank(S, S)
+    px = img.load()
+    red, red_lit = (240, 70, 50, 255), (255, 140, 100, 255)
+    for y in range(S):
+        for x in range(S):
+            d = math.hypot(x + 0.5 - c, y + 0.5 - c)
+            if d <= 17.5:
+                px[x, y] = (24, 30, 40, 70)
+            elif d <= 18.5 or 20.5 < d <= 21.5:
+                px[x, y] = INK
+            elif d <= 20.5:
+                px[x, y] = red_lit if (x + 0.5 - c) + (y + 0.5 - c) < -14 else red
+    for i in range(4):
+        a = i * math.pi / 2.0
+        for r in (21.5, 22.5):
+            for side in (-1, 0, 1):
+                x = int(c + math.cos(a) * r + math.sin(a) * side)
+                y = int(c + math.sin(a) * r - math.cos(a) * side)
+                if 0 <= x < S and 0 <= y < S:
+                    px[x, y] = red if side == 0 else INK
+    save(up(img), "hush_meadow/hawk_mark.png")
+
+    # Diving, seen from above, nose up (the game rotates it along its dive):
+    # wings swept back, a pale belly, a yellow hooked beak.
+    save(up(pix([
+        "....................",
+        ".........yy.........",
+        "........hhhh........",
+        "........hwwh........",
+        "..b.....bccb.....b..",
+        ".bbb...bbccbb...bbb.",
+        "..bbbbbbbccbbbbbbb..",
+        "...bbbbbBccBbbbbb...",
+        "....BBBBBccBBBBB....",
+        "......BBbccbBB......",
+        "........bccb........",
+        "........bbbb........",
+        ".......bb..bb.......",
+        "......bB....Bb......",
+        "....................",
+    ], {"b": (150, 96, 54, 255), "B": (102, 62, 38, 255), "c": (240, 222, 180, 255),
+        "h": (120, 78, 46, 255), "w": (240, 222, 180, 255), "y": (255, 196, 48, 255)})),
+        "hush_meadow/hawk.png")
+
+    # Its shadow on the meadow while it circles: flat, one alpha, no outline --
+    # a shape on the grass, not a thing in it.
+    img = blank(24, 16)
+    stamp(img, [
+        "........................",
+        "...........ss...........",
+        "..........ssss..........",
+        ".s........ssss........s.",
+        ".sss.....ssssss.....sss.",
+        "..ssssssssssssssssssss..",
+        "...ssssssssssssssssss...",
+        ".....ssssssssssssss.....",
+        "........ssssssss........",
+        "..........ssss..........",
+        "..........ssss..........",
+        ".........ss..ss.........",
+        "........ss....ss........",
+        "........................",
+    ], 0, 1, {"s": (18, 40, 30, 80)}, wrap=False)
+    save(up(img), "hush_meadow/hawk_shadow.png")
+
+
 def hush_meadow(save):
     hush_ground(save)
     hush_items(save)
+    hawk_art(save)
 
 
 def vignette(save):

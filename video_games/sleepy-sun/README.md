@@ -85,6 +85,12 @@ fatal. The run ends when your nerve runs out, and the meadow gets harder as it
 goes: it moves faster, its cover grows further apart, and there are eight
 pairs of eyes where there were three.
 
+**At a minute and a half, a hawk starts hunting.** Its shadow circles the
+meadow; every few seconds a red ring follows you, locks, tightens and the hawk
+dives. Caught in the open inside the ring costs more than being spotted. Get
+into tall grass or out of the ring before it closes — the pebble cannot reach
+it. Later it comes in twos and threes.
+
 **Controls** — stick or arrows/WASD to move, button to throw a pebble that
 **shoos a bird away**. The bird it would hit wears a white reticle; hit, it
 flies off the meadow and its place stays empty for nine seconds — and hitting

@@ -1747,6 +1747,54 @@ Being spotted costs more too (0.18 → 0.25), because birds are now the threat
 and the button is the answer to the threat. The controls slide says
 **shoo**; the cone slide teaches it: *stay out of it, or pebble them away.*
 
+### The hawk at a minute and a half
+
+Neo: *"I think the third game is not challenging enough … starting like after
+1.5 minutes,"* and then, before anything was built: *"it doesn't have to be a
+new mechanic. Maybe a new challenge or a new obstacle that the player meets …
+we need to brainstorm what that is first."* Four were put to him — a hunting
+hawk, a farm dog that follows her scent, an owl on a post sweeping a long slow
+gaze, a flock of crows crossing the meadow in a band — and he chose the hawk.
+
+At **90 s of play** a toast says A HAWK IS HUNTING and its shadow starts
+circling the meadow. Every **10 s, down to 5 s** over the next 75, it hunts:
+
+- a red strike ring — Riverleap's dive mark, so a player who has met one has
+  met both — **follows** her, pale and wide, for 0.6 s (1.6 s on the first
+  hunt, which is the lesson);
+- then it **locks** where she is, turns solid, tightens over **0.85 s** and
+  rides the meadow from there; a locked mark never chases;
+- the hawk comes down through it. Inside the 50 px ring, in the open, she is
+  **snatched**: 0.32 nerve, a stun, the mercy that follows a spotting, −150.
+  In grass, or out of the ring, it misses (+40).
+- from 110 s a second ring drops where she is heading; from 150 s a third, to
+  her side — the obvious way out is the one already taken.
+
+The pebble is no answer (it is too high), so the hawk asks what nothing else in
+the game asks: *where is the nearest grass right now, and can I get there in a
+second?* — and the quickest way out of a ring is often straight across a cone.
+It never starts while she is stunned or under mercy, and it has its own random
+stream, so the meadow before it arrives is the same meadow with it or without.
+
+**The first draft was a hawk in name only.** At 0.7 s + 1.0 s and a 42 px ring,
+a bot reacting in 133 ms was never once caught, and runs went on *longer* with
+the hawk than without, because hiding from it walked the bot into grass with
+dew in it. It is tighter now — out of a ring from its centre takes 0.45 s at
+walking pace, plus a slow human's 0.30 s, inside the 0.85 s lock — and comes
+more often and in twos and threes. What it costs a quick player is not
+snatches but the foraging time spent getting out of its way; the average one
+loses both.
+
+**Measured**, on paired seeds (the same meadow with and without the hawk, the
+same run until 90 s): at 216 ms, of the runs that reached it, the rest of the
+run went from **27 s to 13 s**. Pooled over thirty runs with the button, a run
+went from 83 s (median 90) to **76 s (median 76)**, and `PAR_SECONDS` came down
+from 80 to **75**. The bot needed one lesson of its own first: it hid from the
+hawk in whatever grass it was in, rode that grass off the bottom of the screen
+and lost three times more nerve to the edge than the hawk would ever have
+taken. It only stays in, or runs to, grass that will still be clear of the edge
+when the hawk comes down.
+
 ### Two things that were invisible until somebody looked
 
 **Dew in an overlapped patch never revealed.** The reveal compared the patch
@@ -1962,6 +2010,14 @@ than the one a person does.
   distraction: a bird within earshot flies to where it landed with its cone on
   it, and a second throw is refused until it recharges. Verified by taking the
   `investigate()` call out.
+- **The hawk** — it waits until 90 s; a following mark sits on her and a locked
+  one stays put, rides the meadow and tightens; in the open inside the ring she
+  is snatched for `HAWK_NERVE`, in grass or outside she is not; a slow player
+  can get out of a locked ring from its centre in time; the pebble finds
+  nothing to throw at; and on sixteen paired seeds at 216 ms the hawk takes at
+  least a fifth off the late game (it takes about half). Verified by breaking
+  each: an early hawk, a locked mark that keeps following, grass that does not
+  hide, a hawk that never hunts.
 - **The button is worth pressing** — eight pairs of bots, each pair played on
   the **same seeded meadow**, one using the button and one not; spottings per
   minute over the opening minute must fall by at least a quarter (they fall by

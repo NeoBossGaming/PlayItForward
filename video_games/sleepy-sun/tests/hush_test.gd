@@ -96,6 +96,12 @@ var _last_run: String = ""
 var _last_dew: int = 0
 var _last_spotted: int = 0
 var _last_shooed: int = 0
+var _last_snatched: int = 0
+## Applied by _start() to the next game. The suite turns the hawk off to
+## measure what it adds, on the same meadow.
+var _hawk_on: bool = true
+## Where a bot runs to when a hawk mark has locked on it and no grass is near.
+var _escape: Node2D = null
 var _runs: int = 0
 var _golden_runs: int = 0
 
@@ -129,6 +135,11 @@ func _ready() -> void:
 	_step("a pebble shoos a bird");      await _test_a_pebble_shoos_a_bird()
 	_step("a pebble turns a head");      await _test_a_pebble_turns_a_head()
 	_step("the button is worth it");     await _test_the_button_is_worth_pressing()
+	_step("the hawk waits");              await _test_the_hawk_waits()
+	_step("the hawk follows, then locks"); await _test_the_hawk_follows_then_locks()
+	_step("the hawk takes the open");     await _test_the_hawk_takes_the_open()
+	_step("the hawk can be beaten");      await _test_the_hawk_can_be_beaten()
+	_step("the hawk steepens the end");   await _test_the_hawk_steepens_the_late_game()
 	_step("there is always cover");       await _test_there_is_always_cover()
 	_step("dew outpaces the rise");       await _test_dew_can_outpace_the_rise()
 	_step("a cone gives you time");       await _test_a_cone_gives_you_time()
@@ -575,6 +586,196 @@ func _test_a_pebble_shoos_a_bird() -> void:
 	_drop(game)
 
 
+# --- the hawk ------------------------------------------------------------------
+
+## Jumps the clock to `seconds` of play. The hawk is about the late game, and
+## playing ninety seconds out to reach it would put minutes on the suite for
+## nothing the rest of the suite does not already cover.
+static func _jump_to(game: Node, seconds: float) -> void:
+	game.elapsed = launch_over() + seconds
+
+
+## Makes the hawk hunt on the next frame. It sets its own first hunt two
+## seconds after it arrives, so the arrival has to happen first.
+static func _hunt_now(game: Node) -> void:
+	await game.get_tree().process_frame
+	game._hawk_next = 0.0
+	await game.get_tree().process_frame
+	await game.get_tree().process_frame
+
+
+## Moves every patch far off, so wherever she stands is open ground.
+static func _clear_cover(game: Node) -> void:
+	for patch in game._patches:
+		patch.position += Vector2(0.0, -900.0)
+
+
+func _test_the_hawk_waits() -> void:
+	var game: Node = await _start(5101)
+	var from: float = _const("HAWK_FROM")
+	_jump_to(game, from - 3.0)
+	await _hold_still(game, 2.5)
+	_check(game._strikes.is_empty() and not game._hawk_up,
+			"the hawk was hunting %.1fs before its %.0fs debut"
+			% [from - float(game.play_time()), from])
+	await _hold_still(game, 3.5)
+	_check(game._hawk_up, "no hawk %.1fs after its debut" % (float(game.play_time()) - from))
+	var waited := 0.0
+	while game._strikes.is_empty() and waited < 6.0:
+		await _hold_still(game, 0.1)
+		waited += 0.1
+	_check(not game._strikes.is_empty(), "the hawk is up but never hunted")
+	print("  hawk       up at %.0fs of play, first hunt %.1fs later"
+			% [from, float(game.play_time()) - from])
+	_drop(game)
+
+
+## Following, the mark sits on her wherever she goes; locked, it stays where it
+## locked and rides the meadow, and tightens across the lock window -- the
+## tightening is the clock.
+func _test_the_hawk_follows_then_locks() -> void:
+	var game: Node = await _start(5102)
+	_jump_to(game, float(_const("HAWK_FROM")) + 1.0)
+	await _hunt_now(game)
+	_check(not game._strikes.is_empty(), "no mark when the hawk hunted")
+	if game._strikes.is_empty():
+		_drop(game)
+		return
+	var strike: Dictionary = game._strikes[0]
+	var mark: Sprite2D = strike["mark"]
+	var spot := Vector2(200.0, 150.0)
+	game._player.position = spot
+	game._nerve = 0.0
+	await _frames(2)
+	_check(mark.position.distance_to(game._player.position) < 2.0,
+			"a following mark sat %.0fpx off her" % mark.position.distance_to(game._player.position))
+	# Past the lock.
+	while not strike["locked"] and is_instance_valid(mark):
+		await _frames(1)
+		game._nerve = 0.0
+	var locked_at: Vector2 = mark.position
+	var scale_at_lock: float = mark.scale.x
+	game._player.position = spot + Vector2(120.0, 0.0)
+	var drift_from: float = game._player.position.y
+	await _play(game, 0.4)
+	var meadow_moved: float = float(game._player.position.y) - drift_from
+	_check(absf(mark.position.x - locked_at.x) < 0.5,
+			"a locked mark followed her sideways %.0fpx" % (mark.position.x - locked_at.x))
+	_check(absf((mark.position.y - locked_at.y) - meadow_moved) < 1.5,
+			"a locked mark moved %.1fpx down while the meadow moved %.1fpx"
+			% [mark.position.y - locked_at.y, meadow_moved])
+	_check(mark.scale.x < scale_at_lock - 0.05,
+			"the locked mark did not tighten (%.2f -> %.2f)" % [scale_at_lock, mark.scale.x])
+	_drop(game)
+
+
+## Caught standing in the open inside the ring; safe in grass inside it, and
+## safe outside it.
+func _test_the_hawk_takes_the_open() -> void:
+	var results := {}
+	for case in ["open", "grass", "outside"]:
+		var game: Node = await _start(5103)
+		_jump_to(game, float(_const("HAWK_FROM")) + 1.0)
+		_clear_cover(game)
+		_clear_others(game, null)
+		# High on the field: the first hunt follows for 1.6s and locks for 1.0s,
+		# and in that time the meadow carries her ~115px. Started mid-field she
+		# reached the bottom edge, was held there while her patch slid on past
+		# her, and was "caught in grass" that was no longer around her.
+		var spot := Vector2(240.0, 60.0)
+		if case == "grass":
+			var patch: MeadowPatch = game._patches[0]
+			patch.position = spot
+		game._player.position = spot
+		game._nerve = 0.0
+		await _hunt_now(game)
+		var strike: Dictionary = game._strikes[0] if not game._strikes.is_empty() else {}
+		var before: float = game._nerve
+		var clock := 0.0
+		while not game._strikes.is_empty() and clock < 4.0:
+			await _frames(1)
+			clock += get_process_delta_time()
+			game._mercy = 0.0
+			if case == "outside" and not strike.is_empty() and strike["locked"]:
+				var mark: Sprite2D = strike["mark"]
+				game._player.position = mark.position + Vector2(70.0, 0.0)
+			elif case != "outside":
+				# Ride the meadow with the mark, as standing still does.
+				var mark2: Sprite2D = strike["mark"] if not strike.is_empty() else null
+				if is_instance_valid(mark2) and strike["locked"]:
+					game._player.position = mark2.position
+		results[case] = [game._snatched, float(game._nerve) - before, game._hawk_dodged]
+		_drop(game)
+	var nerve: float = _const("HAWK_NERVE")
+	_check(results["open"][0] == 1 and results["open"][1] >= nerve - 0.02,
+			"standing in the open inside the ring: snatched %d, nerve +%.2f (expected 1, +%.2f)"
+			% [results["open"][0], results["open"][1], nerve])
+	_check(results["grass"][0] == 0 and results["grass"][2] == 1,
+			"in grass inside the ring she was snatched %d times" % results["grass"][0])
+	_check(results["outside"][0] == 0 and results["outside"][2] == 1,
+			"outside the ring she was snatched %d times" % results["outside"][0])
+	print("  hawk       open +%.2f nerve; grass and outside both missed" % results["open"][1])
+
+
+## The escape on foot is always there, and the pebble is no answer.
+func _test_the_hawk_can_be_beaten() -> void:
+	var radius: float = _const("HAWK_RADIUS")
+	var lock: float = _const("HAWK_LOCK")
+	var out := radius / walk() + reaction()
+	_check(out < lock,
+			"from the centre of a locked ring a slow player needs %.2fs to get out, "
+			% out + "and the hawk comes down in %.2fs" % lock)
+	var game: Node = await _start(5104)
+	_jump_to(game, float(_const("HAWK_FROM")) + 1.0)
+	_clear_others(game, null)
+	await _hunt_now(game)
+	_check(not game._strikes.is_empty(), "no hawk mark to throw a pebble at")
+	_check(game.pebble_target() == null,
+			"the pebble found something to throw at with only the hawk in reach -- "
+			+ "it is too high to hit")
+	print("  hawk       out of a locked ring in %.2fs of its %.2fs" % [out, lock])
+	_drop(game)
+
+
+## The measurement the hawk was added for. Each pair is one seeded meadow,
+## played once without the hawk and once with it. The hawk has its own random
+## stream and does nothing before its debut, so the two runs are the SAME run
+## until then -- and everything after is what it adds.
+##
+## Measured at 216ms, the average player -- the same player the button's check
+## uses. A bot reacting at 133ms is never caught by the hawk at all; what it
+## costs that player is the foraging time spent getting out of its way, and
+## that came to a fifth of the late game. The average player loses about half.
+func _test_the_hawk_steepens_the_late_game() -> void:
+	const PAIRS := 16
+	var from: float = _const("HAWK_FROM")
+	var with_after := 0.0
+	var without_after := 0.0
+	var reached := 0
+	var snatched := 0
+	for trial in PAIRS:
+		_hawk_on = false
+		var plain := await _bot(216, Mode.FORAGE, MAX_SECONDS, 7301 + trial)
+		_hawk_on = true
+		var hunted := await _bot(216, Mode.FORAGE, MAX_SECONDS, 7301 + trial)
+		snatched += _last_snatched
+		if plain <= from:
+			continue
+		reached += 1
+		without_after += plain - from
+		with_after += maxf(hunted - from, 0.0)
+	_hawk_on = true
+	print("  hawk       %d of %d pairs reached %.0fs; after it, %.1fs without the hawk, %.1fs with (%d snatched)"
+			% [reached, PAIRS, from, without_after / maxf(reached, 1.0),
+				with_after / maxf(reached, 1.0), snatched])
+	_check(reached >= 3, "only %d of %d runs reached the hawk -- nothing to measure"
+			% [reached, PAIRS])
+	_check(with_after < without_after * 0.8,
+			"after %.0fs the hawk cut the rest of a run from %.1fs to %.1fs -- "
+			% [from, without_after / maxf(reached, 1.0), with_after / maxf(reached, 1.0)]
+			+ "not the steeper end it was added for")
+
+
 ## Plays on with her held mid-field and calm. Left alone the meadow carries
 ## her off the bottom and the run ends, and a test waiting on a timer then
 ## waits forever on a game that has stopped.
@@ -590,7 +791,7 @@ func _hold_still(game: Node, seconds: float) -> void:
 
 ## Every bird but `keep` sent far off, waypoints and all, so the one under test
 ## is the only one in reach.
-func _clear_others(game: Node, keep: PatrolBird) -> void:
+func _clear_others(game: Node, keep: Variant) -> void:
 	for other in game._birds:
 		if other != keep:
 			other.drift(Vector2(0.0, -600.0))
@@ -1131,8 +1332,10 @@ func _bot(reaction_ms: int, mode: Mode, limit: float, seed_value: int = 0) -> fl
 		# than exiting. That is the third time in this project.
 		# The edge is new information exactly as a cone is: the alarm comes
 		# on, and a person notices it a reaction time later and moves.
+		# And a hawk mark on her is new information too.
 		var settled: bool = is_instance_valid(aim_at) and not game._watched \
-				and not game._over_edge and _toward(game, aim_at) != Vector2.ZERO
+				and not game._over_edge and _toward(game, aim_at) != Vector2.ZERO \
+				and _hawk_threat(game).is_empty()
 		if not settled and decisions.is_empty():
 			decisions.append([clock + lag, _choose(game, mode)])
 		while not decisions.is_empty() and float(decisions[0][0]) <= clock:
@@ -1166,6 +1369,7 @@ func _bot(reaction_ms: int, mode: Mode, limit: float, seed_value: int = 0) -> fl
 	_last_dew = game._dew
 	_last_spotted = game._spotted
 	_last_shooed = game._shooed
+	_last_snatched = game._snatched
 	_runs += 1
 	_golden_runs += 1 if game._goldens > 0 else 0
 	_drop(game)
@@ -1188,6 +1392,27 @@ func _choose(game: Node, mode: Mode) -> Node2D:
 	# whole death's worth of nerve, which measured the bot and not the game.
 	if game._over_edge:
 		return null
+
+	# A hawk mark on her, coming down soon: grass she can reach before it
+	# does, or -- once it has locked and stopped following -- out of the ring.
+	# A person does not keep foraging under a tightening red ring.
+	#
+	# Only grass that will still be clear of the bottom edge when the hawk
+	# comes down. The first version stayed in whatever grass it was in, rode it
+	# off the bottom of the screen and lost three times the nerve to the edge
+	# that the hawk would ever have taken -- a person steps out of grass that
+	# is about to leave.
+	var strike := _hawk_threat(game)
+	if not strike.is_empty():
+		var left := _strike_left(strike)
+		var standing_now: MeadowPatch = game.patch_at(me)
+		if standing_now != null and _clear_until(game, standing_now, left):
+			return standing_now
+		var cover := _cover_within(game, me, left)
+		if cover != null:
+			return cover
+		if strike["locked"]:
+			return _escape_from(game, (strike["mark"] as Sprite2D).position)
 
 	# Being looked at beats everything: the nearest grass, cone or no cone.
 	if game._watched:
@@ -1233,6 +1458,70 @@ func _choose(game: Node, mode: Mode) -> Node2D:
 			and me.y < _edge_of(game) - EDGE_ROOM:
 		return standing
 	return goal
+
+
+## The hawk mark she has to deal with now, if any: she is inside its ring, or
+## a step from it, and it comes down soonest.
+func _hawk_threat(game: Node) -> Dictionary:
+	var me: Vector2 = game._player.position
+	var radius: float = _const("HAWK_RADIUS")
+	var best: Dictionary = {}
+	var soonest := INF
+	for strike: Dictionary in game._strikes:
+		var mark: Sprite2D = strike["mark"]
+		if not is_instance_valid(mark):
+			continue
+		var left := _strike_left(strike)
+		if me.distance_to(mark.position) <= radius + 10.0 and left < soonest:
+			soonest = left
+			best = strike
+	return best
+
+
+## Seconds until a mark's hawk comes down.
+func _strike_left(strike: Dictionary) -> float:
+	return float(strike["circle"]) + float(_const("HAWK_LOCK")) - float(strike["age"])
+
+
+## The nearest grass she can be inside before `seconds` are up, allowing her
+## reaction time, that will still be on the field when she gets there.
+func _cover_within(game: Node, from: Vector2, seconds: float) -> MeadowPatch:
+	var speed: float = game.scroll_speed()
+	var best: MeadowPatch = null
+	var best_t := INF
+	for patch in game._patches:
+		var t := _catch_time(from, patch.position, speed)
+		if not is_finite(t) or t + reaction() > seconds:
+			continue
+		if not _clear_until(game, patch, seconds):
+			continue
+		if t < best_t:
+			best_t = t
+			best = patch
+	return best
+
+
+## Will this patch still be somewhere to hide `seconds` from now -- its centre
+## at least EDGE_ROOM above the bottom edge once the meadow has carried it on.
+func _clear_until(game: Node, patch: MeadowPatch, seconds: float) -> bool:
+	var drift: float = float(game.scroll_speed()) * seconds
+	return patch.position.y + drift < _edge_of(game) - EDGE_ROOM
+
+
+## A point just outside a locked ring, straight away from its centre and kept
+## on the field above the bottom edge.
+func _escape_from(game: Node, centre: Vector2) -> Node2D:
+	if _escape == null:
+		_escape = Node2D.new()
+		add_child(_escape)
+	var me: Vector2 = game._player.position
+	var away := me - centre
+	if away.length() < 1.0:
+		away = Vector2.RIGHT if me.x < field().get_center().x else Vector2.LEFT
+	var reach: float = float(_const("HAWK_RADIUS")) + 18.0
+	_escape.global_position = (centre + away.normalized() * reach).clamp(
+			field().position, Vector2(field().end.x, _edge_of(game) - EDGE_ROOM))
+	return _escape
 
 
 ## Worth a pebble: it is already suspicious of her, its cone is about to reach
@@ -1545,6 +1834,7 @@ func _start(seed_value: int = 0) -> Node:
 	if seed_value != 0:
 		game.seed_override = seed_value
 		seed(seed_value)
+	game.hawk_enabled = _hawk_on
 	add_child(game)
 	await _frames(2)
 	game.begin()
