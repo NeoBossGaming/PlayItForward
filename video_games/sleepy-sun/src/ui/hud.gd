@@ -49,6 +49,7 @@ const METER_ICONS := {
 	&"far bank": "res://assets/game/ui/icon_flag.png",
 	&"vitality": "res://assets/game/ui/icon_leaf.png",
 	&"nerve": "res://assets/game/ui/icon_eye.png",
+	&"clarity": "res://assets/game/ui/icon_drop.png",
 }
 
 @onready var _score: Label = $Root/Score

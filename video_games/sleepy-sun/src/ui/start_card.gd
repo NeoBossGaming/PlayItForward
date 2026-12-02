@@ -119,6 +119,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+## Slides are on screen. A game whose scene shows through the backdrop can
+## use it to keep its own moving pieces out of the lesson.
+func is_teaching() -> bool:
+	return _slide != null
+
+
 ## A frame's worth of card time, never more than MAX_STEP.
 static func step(delta: float) -> float:
 	return minf(delta, MAX_STEP)

@@ -3,13 +3,13 @@
 The first adventure for the **Play It Forward** charity arcade cabinet, built in
 Godot 4.7 for a Raspberry Pi 4/5.
 
-**Right now this project is three games.** Four earlier rounds built eight
+**Right now this project is four games.** Four earlier rounds built eight
 minigames and a whole cabinet shell around them; none of them got finished
 properly, because the work was always split eight ways. So it was stripped back
 to one, and games return **one at a time, each polished until it is genuinely
-good**: **Riverleap**, then **Acorn Storm**, then **Hush Meadow**. Everything
-still parked is in `main`'s history and listed at the end of
-[`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
+good**: **Riverleap**, then **Acorn Storm**, then **Hush Meadow**, then
+**Riverstrike**. Everything still parked is in `main`'s history and listed at
+the end of [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md).
 
 ```bash
 godot --path .              # play -- boots straight into Riverleap
@@ -100,14 +100,37 @@ With no bird in reach it lands ahead of you as a distraction. There is no
 sprint. Measured with the test bots, a player who uses the button lasts about
 half as long again as one who ignores it.
 
-## All three games
+## Riverstrike — *clean*
+
+Trash drifts down a river on the current, and you walk the bank with a hook.
+The hook flies **straight up from where you stand**, so standing in the right
+place is the aim. It takes a moment to get there, so moving trash has to be
+**led**: throw where it will be, not where it is. A row of trash lined up
+across the lanes comes up whole on one throw, and scores each piece times the
+row.
+
+**Fish stop the hook.** A hook that reaches one hangs there for a second while
+you let it go, and the fish swims on unharmed. Aim around them; the dotted aim
+line stops where a fish is in the way. Trash that drifts off the far side
+**clouds the river** a notch; a single catch just keeps up, and only a line
+clears it again. When the river clouds over completely, the run is over. A
+tyre takes two hooks and clouds it twice as much if it gets away.
+
+**Controls** — stick or arrows/WASD to walk the bank, button to throw. One hook
+at a time.
+
+The river runs faster, sends more, opens its far lanes, and brings more fish —
+then schools of them — the longer you keep it clear.
+
+## All four games
 
 Every run ends with a **letter** — D through SS — stamped next to the score.
 It is cut from a shared 0–1000 scale, so a grade means the same thing in every
 game: a par run is a B, a good one an A.
 
 About **one run in ten** also turns up a **golden prize** — a golden chime in
-Riverleap, a golden acorn in Acorn Storm, a golden dew in Hush Meadow. The
+Riverleap, a golden acorn in Acorn Storm, a golden dew in Hush Meadow, a
+message in a bottle in Riverstrike. The
 acorn one deliberately looks
 much like the thing that hurts you — spotting it is part of the challenge,
 though the mark on the ground always tells you the truth. It scores nothing

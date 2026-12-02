@@ -1,0 +1,127 @@
+[gd_scene load_steps=18 format=3]
+
+[ext_resource type="Script" path="res://src/minigames/riverstrike/riverstrike.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/core/player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://src/ui/hud.tscn" id="3"]
+[ext_resource type="Script" path="res://src/core/scrolling_texture.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/game_camera.gd" id="5"]
+[ext_resource type="Script" path="res://src/core/decor.gd" id="6"]
+[ext_resource type="Texture2D" path="res://assets/game/shared/water.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/game/shared/water_depth.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/game/riverstrike/silt.png" id="9"]
+[ext_resource type="Texture2D" path="res://assets/game/shared/water_glints_0.png" id="10"]
+[ext_resource type="Texture2D" path="res://assets/game/shared/water_glints_1.png" id="11"]
+[ext_resource type="Texture2D" path="res://assets/game/shared/water_glints_2.png" id="12"]
+[ext_resource type="Texture2D" path="res://assets/game/shared/water_glints_3.png" id="13"]
+[ext_resource type="Texture2D" path="res://assets/game/decor/glint.png" id="14"]
+[ext_resource type="Texture2D" path="res://assets/game/riverstrike/bank_ground.png" id="15"]
+[ext_resource type="Texture2D" path="res://assets/game/riverstrike/bank_lip.png" id="16"]
+[ext_resource type="Texture2D" path="res://assets/game/riverstrike/far_trees.png" id="17"]
+
+[node name="Riverstrike" type="Node2D"]
+script = ExtResource("1")
+id = &"riverstrike"
+par_score = 2400
+
+; --- the river ---------------------------------------------------------------
+; It runs left to right, under the trash at the current's own speed, so the
+; surface and everything floating on it keep step. riverstrike.gd sets every
+; layer's scroll each frame from current_speed().
+[node name="World" type="Node2D" parent="."]
+
+[node name="Water" type="Sprite2D" parent="World"]
+position = Vector2(240, 128)
+texture = ExtResource("7")
+script = ExtResource("4")
+area = Vector2i(504, 196)
+
+; A different tile size AND a different rate from the surface (256 at 0.7x
+; against 192 at 1x), so the two periods never line up -- the rule every
+; ground in this project keeps.
+[node name="WaterDepth" type="Sprite2D" parent="World"]
+position = Vector2(240, 128)
+texture = ExtResource("8")
+script = ExtResource("4")
+area = Vector2i(504, 196)
+
+; The murk. Over the fish, under the trash: a clouding river hides the fish
+; first and never the thing you are trying to hook.
+[node name="Silt" type="Sprite2D" parent="World"]
+modulate = Color(1, 1, 1, 0)
+position = Vector2(240, 128)
+texture = ExtResource("9")
+script = ExtResource("4")
+area = Vector2i(504, 196)
+
+[node name="WaterGlints" type="Sprite2D" parent="World"]
+position = Vector2(240, 128)
+texture = ExtResource("13")
+script = ExtResource("4")
+frames = Array[Texture2D]([ExtResource("10"), ExtResource("11"), ExtResource("12"), ExtResource("13")])
+frames_per_second = 7.0
+area = Vector2i(504, 196)
+
+[node name="Shimmer" type="Node2D" parent="World"]
+z_index = 5
+script = ExtResource("6")
+texture = ExtResource("14")
+count = 18
+drift = Vector2(24, 0)
+area = Rect2(0, 34, 480, 186)
+tint = Color(0.9, 0.98, 1, 0.5)
+scale_range = Vector2(0.6, 1.1)
+sway = 3.0
+twinkle = true
+
+; --- the banks ---------------------------------------------------------------
+[node name="FarBank" type="Sprite2D" parent="World"]
+position = Vector2(240, 15)
+texture = ExtResource("15")
+script = ExtResource("4")
+area = Vector2i(504, 30)
+
+[node name="FarTrees" type="Sprite2D" parent="World"]
+position = Vector2(240, 12)
+texture = ExtResource("17")
+script = ExtResource("4")
+area = Vector2i(504, 24)
+
+[node name="FarLip" type="Sprite2D" parent="World"]
+z_index = 5
+position = Vector2(240, 36)
+texture = ExtResource("16")
+flip_v = true
+script = ExtResource("4")
+area = Vector2i(504, 24)
+
+[node name="NearBank" type="Sprite2D" parent="World"]
+position = Vector2(240, 248)
+texture = ExtResource("15")
+script = ExtResource("4")
+area = Vector2i(504, 44)
+
+[node name="NearLip" type="Sprite2D" parent="World"]
+z_index = 5
+position = Vector2(240, 222)
+texture = ExtResource("16")
+script = ExtResource("4")
+area = Vector2i(504, 24)
+
+; No z_index on these four. Each thing in them sets its own layer, and a value
+; here would be ADDED to it -- relative z accumulates up the parent chain.
+[node name="Fish" type="Node2D" parent="."]
+
+[node name="Trash" type="Node2D" parent="."]
+
+[node name="Marks" type="Node2D" parent="."]
+
+[node name="Hook" type="Node2D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("2")]
+position = Vector2(372, 250)
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(240, 135)
+script = ExtResource("5")
+
+[node name="HUD" parent="." instance=ExtResource("3")]

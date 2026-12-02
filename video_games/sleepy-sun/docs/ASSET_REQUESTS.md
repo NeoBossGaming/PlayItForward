@@ -1,6 +1,6 @@
 # Art still to draw
 
-The project is down to two minigames, so this list is short. Everything here
+The project is four minigames now, and this list covers all of them. Everything here
 currently ships as a **generated placeholder** and the game is fully playable
 today. Replacing one is a straight file swap: same path, same dimensions, no
 code change.
@@ -93,6 +93,26 @@ else is scenery.
 | `assets/game/acorn_storm/rock.png` | 22×16 | Scenery in the clearing. Purely decorative — nothing collides with it. |
 | `assets/game/ui/icon_leaf.png` | 9×9 | Sits beside the vitality bar so the bar never needs a word. It replaced a two-leaf sprout that, at nine pixels, looked like an aerial. |
 
+## Priority 2.75 — Riverstrike
+
+The trash, the fish and the hook carry the game; the banks frame it. Every
+sprite is drawn **neutral and side-on** — the bob, the drift and the facing
+are applied in code.
+
+| Path | Size | Notes |
+|---|---|---|
+| `assets/game/riverstrike/bottle.png` · `can.png` · `bag.png` | 24×14, 16×14, 22×18 | **The targets, so they must read as things to grab, never as hazards** — the parked game's bottles were the thing you avoided, and that was the part Neo called weird. Bright and outlined, sitting ON the water: they draw above the silt, so a muddy river never hides them. They must stay distinct from each other only loosely (they score the same); what matters is that none of them looks like a fish. |
+| `assets/game/riverstrike/tyre.png` · `tyre_loose.png` | 26×22 | Heavy trash: two hooks. The second frame is the same tyre with a rope through it — it is how the player knows the first hook took and a second is needed. Dark, but with a clear rim highlight so it does not vanish on deep water. |
+| `assets/game/riverstrike/bottle_gold.png` | 24×14 | The golden prize: a message in a bottle. Same silhouette as `bottle.png` in gold with a rolled note inside. |
+| `assets/game/riverstrike/fish_0.png` · `fish_1.png` | 30×14 | What you aim **around**. Drawn UNDER the water — muted slate with a navy outline, two tail frames — so it reads as something in the river rather than on it, and so the silt can hide it. Its first draft read as floating logs; it needs an eye, a tail fork and fins. Faces right; flipped in code. |
+| `assets/game/riverstrike/hook.png` · `rod.png` | 10×12, 20×22 | The hook must be visible against open water at speed: pale, outlined, with a bright point. The rod sits in her hands and is drawn on top of her. |
+| `assets/game/riverstrike/mark_trash.png` · `mark_heavy.png` · `mark_fish.png` · `mark_school.png` | 14×14 | Entry marks at the screen edge, a second before something arrives. **They differ by shape before colour**, as every mark in the project does: a chevron for trash, a double chevron for a tyre, a bubble trio for a fish, a wave wedge for a school. |
+| `assets/game/riverstrike/lead_tick.png` | 14×10 | A small downward tick on each lane, marking where an item has to be now for a throw now to catch it. Pale and quiet: it is an aid, not a target. |
+| `assets/game/riverstrike/plume.png` | 24×24 | The puff of murk when trash escapes. Warm brown, soft edged, tinted and scaled in code. |
+| `assets/game/riverstrike/silt.png` | 160×160 | The river clouding, tiled over the water a notch at a time. **Keep it 160**, different from the 192 water tile, so the two never line up into a grid. Broad, soft-edged brown swathes; asserted at a mean run of ≥ 10 px. |
+| `assets/game/riverstrike/bank_ground.png` · `bank_lip.png` · `far_trees.png` | 192×48, 96×24, 160×24 | The near bank she walks, its edge against the water, and the far shore's treeline. Like Riverleap's banks: big flat swathes with a few stamped tufts, the treeline dark and detail-free. |
+| `assets/game/ui/icon_drop.png` | 9×9 | Beside the clarity meter, so the meter never needs a word. A water drop. |
+
 ## Priority 3 — scenery and UI
 
 | Path | Size | Notes |
@@ -119,9 +139,11 @@ else is scenery.
   2P is about twice the width of a normal face, so columns are tight everywhere;
   and **Pixelify Sans is unreadable below 11 px**. All text goes through
   `src/ui/game_theme.tres` — change it there, not per label.
-- **Art for the six parked games is not deleted**, it is in `main` at
+- **Art for the four parked games is not deleted**, it is in `main` at
   `876d449`. It comes back with its game, one at a time. Acorn Storm's own art
   was *not* restorable that way — the sprites it had then were an impact ring
   and two 18×18 pickups, and the game it is now needed a canopy, a clearing,
   two distinguishable ground marks and a shade layer that none of that covered.
   Expect the same of the next one: the code comes back, the art is redrawn.
+  Riverstrike went further: neither its code nor its art came back, only the
+  idea of a hook thrown straight up from the bank.

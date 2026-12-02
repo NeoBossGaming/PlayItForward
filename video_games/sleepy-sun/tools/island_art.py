@@ -1251,6 +1251,239 @@ def hush_meadow(save):
     hawk_art(save)
 
 
+# =============================================================== Riverstrike
+#
+# "Clean the river": the trash is what you hook, so it is drawn as a pickup --
+# bright, outlined in the character ink -- and the fish are what you aim around,
+# so they are drawn UNDER the water: muted slate, a navy line, never the ink.
+
+def riverstrike_items(save):
+    ink = {"g": (96, 196, 150, 255), "l": (196, 244, 214, 255), "G": (52, 134, 110, 255),
+           "c": (226, 62, 52, 255)}
+    bottle = [
+        "............",
+        ".lllllll....",
+        ".gggggggggc.",
+        ".gggggggggc.",
+        ".GGGGGGG....",
+        "............",
+    ]
+    save(fit(pix(bottle, ink), 24, 14), "riverstrike/bottle.png")
+    gold = {"g": GOLD["base"], "l": GOLD["lit"], "G": GOLD["dark"], "c": (255, 255, 255, 255)}
+    save(fit(pix([
+        "............",
+        ".lllllll....",
+        ".ggwwwggggc.",
+        ".ggwwwggggc.",
+        ".GGGGGGG....",
+        "............",
+    ], dict(gold, w=WHITE)), 24, 14), "riverstrike/bottle_gold.png")
+    save(fit(pix([
+        "........",
+        ".srrrrs.",
+        ".srwwrs.",
+        ".srrrrs.",
+        ".sRRRRs.",
+        "........",
+    ], {"s": (206, 212, 226, 255), "r": (226, 70, 60, 255), "w": WHITE,
+        "R": (160, 40, 40, 255)}), 16, 14), "riverstrike/can.png")
+    save(fit(pix([
+        "...........",
+        "..ww...ww..",
+        "..w.....w..",
+        ".wwwwwwwww.",
+        ".wllwwwwwB.",
+        ".wlwwwwwBB.",
+        ".wwwwwwBBB.",
+        "..BBBBBBB..",
+        "...........",
+    ], {"w": (232, 238, 248, 255), "l": WHITE, "B": (176, 188, 210, 255)}), 22, 18),
+        "riverstrike/bag.png")
+
+    # The heavy one: a tyre, two hooks. Loosened, it wears the first hook's
+    # rope -- one more to go.
+    W, H = 13, 11
+    ring = lambda x, y: ellipse(6.5, 5.5, 5.6, 4.6)(x, y) and not ellipse(6.5, 5.5, 2.4, 1.8)(x, y)
+    tyre = cel(mask_of(W, H, ring), (70, 70, 84, 255), (130, 132, 150, 255),
+               (44, 44, 56, 255), INK, hi=1, lo=1)
+    save(fit(tyre, 26, 22), "riverstrike/tyre.png")
+    loose = tyre.copy()
+    stamp(loose, ["...r.....", "..rr.....", ".rr......"], 2, 1,
+          {"r": (240, 196, 80, 255)}, wrap=False)
+    save(fit(loose, 26, 22), "riverstrike/tyre_loose.png")
+
+    # Fish, from above, nose right; the game flips them. Two frames of tail.
+    fish = {"b": (70, 108, 138, 255), "l": (118, 156, 184, 255), "f": (48, 80, 110, 255),
+            "e": (16, 30, 52, 255)}
+    frames = ([
+        "...............",
+        ".t.....fff.....",
+        ".tt..llllllll..",
+        "..tbbbbbbbbbeb.",
+        ".tt..bbbbbbbb..",
+        ".t.....fff.....",
+        "...............",
+    ], [
+        "...............",
+        "..t....fff.....",
+        "..tt.llllllll..",
+        "...tbbbbbbbbeb.",
+        "..tt.bbbbbbbb..",
+        "..t....fff.....",
+        "...............",
+    ])
+    for i, rows in enumerate(frames):
+        save(up(pix(rows, dict(fish, t=fish["f"]), line=(18, 40, 70, 255))),
+             "riverstrike/fish_%d.png" % i)
+
+    save(fit(pix([
+        ".....",
+        "..s..",
+        "..s..",
+        "s.s..",
+        "sss..",
+        ".....",
+    ], {"s": (214, 224, 238, 255)}), 10, 12), "riverstrike/hook.png")
+    save(up(pix([
+        "..........",
+        "........w.",
+        ".......w..",
+        "......w...",
+        ".....w....",
+        "....w.....",
+        "...w......",
+        "..rrw.....",
+        "..rrw.....",
+        ".ww.......",
+        "..........",
+    ], {"w": WOOD["base"], "r": (210, 212, 226, 255)})), "riverstrike/rod.png")
+
+    # Where an item has to be now for a throw now to catch it: a small notch.
+    save(fit(pix([
+        ".......",
+        ".wwwww.",
+        "..www..",
+        "...w...",
+        ".......",
+    ], {"w": (255, 240, 190, 255)}), 14, 10), "riverstrike/lead_tick.png")
+
+    marks = {
+        "mark_trash": [".......", ".w.....", ".ww....", ".www...", ".ww....", ".w.....", "......."],
+        "mark_heavy": [".......", "w..w...", "ww.ww..", "wwwwww.", "ww.ww..", "w..w...", "......."],
+        "mark_school": [".......", "...w...", "..www..", ".w.w.w.", "w..w..w", ".......", "......."],
+    }
+    for name, rows in marks.items():
+        save(fit(pix(rows, {"w": (255, 236, 160, 255)}), 14, 14), "riverstrike/%s.png" % name)
+    save(fit(pix([
+        ".......",
+        "...b...",
+        "..b.b..",
+        "...b...",
+        ".b...b.",
+        "b.b.b.b",
+        ".b...b.",
+    ], {"b": (190, 232, 255, 255)}, line=(30, 70, 120, 255)), 14, 14), "riverstrike/mark_fish.png")
+
+    # What escaping trash leaves behind: a brown plume, flat, one alpha.
+    img = blank(12, 12)
+    m = mask_of(12, 12, union(ellipse(6, 6.5, 4.5, 3.5), ellipse(4, 4.5, 2.5, 2.5),
+                              ellipse(8, 4, 2.5, 2.2)))
+    px = img.load()
+    for y in range(12):
+        for x in range(12):
+            if m[y][x]:
+                px[x, y] = (120, 100, 60, 170)
+    save(up(img), "riverstrike/plume.png")
+
+
+def riverstrike_ground(save):
+    rng = random.Random(9800)
+    # Silt: the river clouding over. Opaque here; the game shows it at one
+    # alpha per notch of murk, so a clear river shows none of it.
+    S = 80
+    img = Image.new("RGBA", (S, S), (108, 98, 62, 255))
+    for _ in range(6):
+        wrapped_blob(img, rng.uniform(0, S), rng.uniform(0, S),
+                     blob_lobes(rng, rng.uniform(5, 9), 4, 0.5), (132, 118, 72, 255))
+    for x, y in scatter(rng, S, S, 14):
+        stamp(img, ["dd"], x, y, {"d": (86, 78, 50, 255)})
+    save(up(img), "riverstrike/silt.png")
+
+    # The banks: a wider grass tile than Riverleap's 32px strip, which would
+    # repeat fifteen times across a bank that runs the width of the screen.
+    save(up(grass_tile(9801, 96, 24, GRASS, tufts=14, flowers=4, patches=2)),
+         "riverstrike/bank_ground.png")
+
+    # The near waterline, read top to bottom: shallows, a line of foam, sand,
+    # the grass lip, grass. The far bank uses it flipped. Wavy on its own
+    # period, so it tiles sideways.
+    W, H = 48, 12
+    img = blank(W, H)
+    px = img.load()
+    shallows = (140, 210, 250, 150)
+    for x in range(W):
+        t = x / float(W) * math.tau
+        lip = int(round(6.0 + 1.0 * math.sin(2.0 * t) + 0.6 * math.sin(3.0 * t + 1.0)))
+        for y in range(H):
+            if y < lip - 4:
+                continue
+            elif y < lip - 2:
+                px[x, y] = shallows
+            elif y == lip - 2:
+                px[x, y] = WATER["foam"]
+            elif y < lip + 1:
+                px[x, y] = SAND["base"] if y < lip else SAND["dark"]
+            elif y == lip + 1:
+                px[x, y] = GRASS["line"]
+            else:
+                px[x, y] = GRASS["base"]
+    save(up(img), "riverstrike/bank_lip.png")
+
+    # The far bank's trees: a band of rounded canopy, lit on top, lined below.
+    W, H = 80, 12
+    img = Image.new("RGBA", (W, H), TREE["dark"])
+    px = img.load()
+    r = 4.2
+    clumps = [(x + rng.uniform(-1, 1), 4.0 + rng.uniform(-1, 1)) for x in range(-4, W + 6, 7)]
+    clumps += [(x + rng.uniform(-1, 1), 8.5) for x in range(0, W + 6, 8)]
+    for cx, cy in sorted(clumps, key=lambda c: c[1]):
+        for y in range(H):
+            for x in range(W):
+                for wx in (cx - W, cx, cx + W):
+                    d = math.hypot(x + 0.5 - wx, y + 0.5 - cy)
+                    if d > r:
+                        continue
+                    if d > r - 1.0 and y + 0.5 > cy:
+                        px[x, y] = TREE["line"]
+                    elif math.hypot(x + 0.5 - wx + 1.2, y + 0.5 - cy + 1.2) > r - 0.4:
+                        px[x, y] = TREE["lit"]
+                    else:
+                        px[x, y] = TREE["base"]
+    save(up(img), "riverstrike/far_trees.png")
+
+    # The meter's icon: a drop of clear water. HUD icons are drawn on the fine
+    # grid, like the rest of the HUD's 9px icons.
+    img = blank(9, 9)
+    stamp(img, [
+        "....x....",
+        "...xbx...",
+        "..xbbbx..",
+        ".xbwbbbx.",
+        ".xbwbbbx.",
+        ".xbbbbBx.",
+        "..xbbBx..",
+        "...xxx...",
+        ".........",
+    ], 0, 0, {"x": (24, 64, 140, 255), "b": (110, 196, 250, 255), "B": (60, 140, 220, 255),
+              "w": WHITE}, wrap=False)
+    save(img, "ui/icon_drop.png")
+
+
+def riverstrike(save):
+    riverstrike_items(save)
+    riverstrike_ground(save)
+
+
 def vignette(save):
     """Champion Island has no vignette -- daylight does not darken toward the
     corners -- and in flat colour a vignette can only be a hard ring. Empty."""
@@ -1262,4 +1495,5 @@ def draw_all(save):
     riverleap(save)
     acorn_storm(save)
     hush_meadow(save)
+    riverstrike(save)
     vignette(save)

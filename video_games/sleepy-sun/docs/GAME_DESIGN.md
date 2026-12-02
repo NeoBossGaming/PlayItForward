@@ -1,14 +1,14 @@
 # Sleepy Sun — Design & Planning Document
 
-**Status: three games.** Four earlier rounds built eight minigames, a
+**Status: four games.** Four earlier rounds built eight minigames, a
 card draw, an attract screen, a results screen and seventeen cutscenes. All of
 it works and all of it is in `main`'s history — but none of it was *finished*,
 because the budget was always split eight ways.
 
 So the project is now one game at a time, each polished until it is genuinely
-good: **Riverleap**, then **Acorn Storm**, then **Hush Meadow** — and only then
-the shell that holds them. Everything still parked is listed in §10, with the
-commit it lives in.
+good: **Riverleap**, then **Acorn Storm**, then **Hush Meadow**, then
+**Riverstrike** — and only then the shell that holds them. Everything still
+parked is listed in §11, with the commit it lives in.
 
 ---
 
@@ -22,7 +22,7 @@ The constraints that shape every decision:
 | Constraint | Consequence |
 |---|---|
 | It sits unattended in a public space | Playable by someone who has never seen it, with no instructions |
-| The player has already paid | **No fail state** — *amended for the two endless games, see §5.* A game over thirty seconds in is a machine that took money and gave nothing. Riverleap now has five lives, chosen deliberately, with a gentle first minute as the compromise |
+| The player has already paid | **No fail state** — *amended for the endless games, see §5.* A game over thirty seconds in is a machine that took money and gave nothing. Riverleap now has five lives, chosen deliberately, with a gentle first minute as the compromise |
 | One stick, one button | Every verb has to fit that |
 | Raspberry Pi 4/5 | 480 × 270 internal, GL Compatibility renderer |
 | The money is a donation | The cabinet says so when the run ends |
@@ -39,7 +39,7 @@ Each minigame gathers one **gift** for the sleeping sun. Riverleap's is **the
 river chimes**: the sun has always woken to them, and the wind has stopped, so
 somebody has to cross the river and ring them by hand.
 
-The lore is written and parked (§9). It belongs with the shell, because a
+The lore is written and parked (§11). It belongs with the shell, because a
 cutscene with nothing on either side of it is just a delay.
 
 ---
@@ -507,8 +507,9 @@ both claim it.
 
 ### The rare golden prize
 
-About one run in five ends with one, in every game: a golden chime in
-Riverleap, a shining ball in Acorn Storm. `src/core/golden.gd` owns the
+About one run in ten ends with one, in every game: a golden chime in
+Riverleap, a golden acorn in Acorn Storm, a golden dew in Hush Meadow, a
+message in a bottle in Riverstrike. `src/core/golden.gd` owns the
 once-per-run roll, the window it may appear in, and the collect effect (white
 flash, sparks, camera kick, a rising three-note fanfare). Each game supplies
 only the sprite and how the thing travels.
@@ -544,6 +545,11 @@ Two things that look like details and are not:
   challenge that was asked for. A third mark shape would have crossed the
   line, because it would make the player learn a new symbol in the half second
   they have to act.
+- **In Riverstrike it is a message in a bottle**, drifting at 0.6 of the
+  current in the nearest lane with no fish in it. Its first draft quietly broke
+  the rule above twice — 500 points, and it counted toward the line it came up
+  in, doubling the trash beside it. It scores nothing now, clouds nothing if it
+  gets away, and Riverstrike's suite holds both.
 
 ### Endless games are compared on how long you lasted
 
@@ -1851,7 +1857,207 @@ before riding — a hider who rides her patch to the edge now pays for it).
 
 ---
 
-## 9. Testing
+## 9. Riverstrike (`riverstrike`) — *clean*
+
+She walks the near bank; five lanes of current carry trash across the river,
+left to right; the button throws a hook **straight up her column**. Endless;
+the run ends when the river **clouds over**.
+
+Game four, and the second brought back from the parked eight — in name and
+core only. Neo asked for *"a complete rework of this. Like the only thing that
+should stay: fishing concept,"* then narrowed it: *"not fishing but hook. the
+core mechanic stays the same as the last time. but maybe not avoiding plastic
+bottles cus that seems a lil weird."* What stayed is the parked game's one good
+idea, in three parts:
+
+- **Standing in the right place IS aiming.** One stick, one button, no aim
+  fighting the walk, readable from across a room.
+- **The hook takes time to travel**, so anything moving has to be *led*.
+- **One throw through a row catches the whole row**, which is the moment
+  worth chasing.
+
+Everything else is new, the art included.
+
+### Why the trash is the target
+
+The parked game made bottles the hazard you shot around. Neo was right that it
+was weird: a game about a river worth cleaning should not make its litter the
+thing to leave alone. So **trash is the target, every kind of it, and no kind of
+it ever stops the hook or costs a point** — the suite holds that as *bottles are
+never the hazard*, for every kind.
+
+What you aim *around* is now fish. A hook that reaches one stops there, the
+fish darts and swims on unharmed, and the hook hangs for 0.9 s before it can be
+reeled in. A fish costs time and nothing else: no points, no murk, never
+caught, never scored. Their whole job is to take a column away for a moment,
+which turns "throw under the trash" into "throw under the trash, *there*".
+
+| | |
+|---|---|
+| bottle, can, bag | 40 each, one hook |
+| tyre | 100; the first hook loosens it and carries on, the second lands it |
+| a line of *n* on one throw | each item × *n* — DOUBLE, TRIPLE, QUAD, CLEAN SWEEP |
+| fish | stops the hook at its lane; nearer trash already on the hook is kept |
+| golden bottle | nothing (see §5, *The rare golden prize*) |
+
+### The river clouds
+
+The meter is how clear the river is, in **twelfths**, so a notch is something a
+player can count. It is the parked lore's gift, "a river clear enough to look
+in", made into the fail state.
+
+| | murk |
+|---|---|
+| a light item drifts off the far side | +1 notch |
+| a tyre drifts off | +2 notches |
+| the golden drifts off | nothing |
+| a single catch | nothing |
+| each item past the first on one throw | −¼ notch |
+| twelve notches | the river clouds over; the run ends |
+
+It is shown three ways that say the same thing: the clarity meter (a water-drop
+icon), the alarm from three-quarters, and a **silt layer** that thickens a
+notch at a time. The silt sits **above the fish and below the trash**, so a
+muddy river hides fish and never hides trash. When the fish are gone from view,
+the aim line's stop mark still says where one is.
+
+**A single catch is keeping up; a line is getting ahead.** The first draft
+cleared a quarter notch for *every* catch, and a bot that caught four in five
+sat in equilibrium for the full three minutes. Half a notch per extra item did
+the same through lines alone. A quarter per extra item is a slow recovery that
+has to be earned.
+
+### Leading, and lines
+
+The hook rises at 380 px/s and reels in at 720, so a miss to the far lip is home
+in about 0.7 s. Late, with the current at 92 px/s, a throw needs about **7 px of
+lead in the near lane and 38 px in the far one** — and the far lanes are the
+last to open (three lanes in use at the gun, five late). The lead ticks show,
+on each lane in use, where an item has to be *now* for a throw *now* to catch
+it.
+
+Lines arrive pre-slanted: a farther lane's item sits upstream by exactly the
+extra time the hook takes to reach it. The consequence is stronger than it
+looks: **a slanted line shares one catching column at every moment**, so any
+throw that takes one of its items takes the whole row. A first version of the
+suite tried to measure whether "waiting for a line" paid, and both bots scored
+identically, because there is nothing to wait for. The check now asserts the
+structure instead: every line the river sends comes up whole. Mixed lines were
+2 px crooked until it did — each item had been given its own offscreen margin,
+and a can's is narrower than a bottle's.
+
+### The promise: no fish escorts trash off the river
+
+**Every item keeps 0.6 s of clear throws in its last 2.0 s** before its
+catching column passes the downstream end of the bank. A tyre, which takes two
+hooks, keeps 1.6 s of its last 3.5 s. A fish or a school that would take that
+away is not let in. An arrival is placed only if she could catch it from where
+she stands, after a 0.3 s reaction. Trash is never screened out of reach; it
+is only ever lost to a player who was somewhere else.
+
+Items and fish move in straight lines, so the throws one fish screens form a
+single interval, and the game solves the promise **exactly** (`screen_span()`)
+rather than sampling it. The suite checks it every frame with its own fine
+sampling — two methods, so agreement means something — and with no exemptions.
+
+**The snag used to be the exemption, and it was a hole.** In the first draft a
+hooked fish shot ahead at 1.8× for half a second. It really left its line, so
+the check skipped the 0.6 s after every snag. The shift outlasted the skip: a
+fish that had darted 20 px went on to cross other items' last stretches where
+the director had never agreed to it. Now the dart is the **sprite's**, a flick
+ahead and back, and the fish itself never leaves its line. The suite asserts
+that directly: on a run driven carelessly, so it snags often, every fish and
+every piece of trash is exactly where its straight line says, to a hundredth of
+a pixel, every frame.
+
+### The curve
+
+Gentle for 30 s up to 0.30, then a 30 s time constant. Two light items are
+already drifting in the near lanes at GO, so there is something to catch within
+seconds.
+
+| reads the curve | gun → late |
+|---|---|
+| current | 24 → 92 px/s |
+| time between arrivals | 3.2 → 0.9 s |
+| lanes in use | 3 → 5, near first |
+| arrivals that are a line | 10 % (pairs) → 45 % (up to four) |
+| tyres | none for 20 s, then up to 30 % |
+| fish alive | 1 → 5, drawn to the near lanes 20 % → 65 % |
+| fish speed | 26 → 58 px/s, either way |
+| schools of 4–6 | from 60 s, every 16 → 8 s |
+
+Late, the river brings **2.1 items a second: more than single throws can take
+(1.2) and less than lines can (2.25).** Lining up a row stops being a bonus and
+becomes how you keep the river clear. The suite holds those three numbers as
+arithmetic.
+
+### How hard it actually is
+
+The first draft was not hard at all: **every bot, at every reaction time,
+lasted the whole three-minute cap.** It took five changes, each measured:
+
+1. Only lines clear the river (above).
+2. The curve's time constant went from 60 s to 30 s. The bots had been
+   throwing barely half as often as the hook allows.
+3. The late gap went from 1.1 s to 0.9 s.
+4. The late current went from 78 to 92 px/s. That makes the far lanes' lead
+   about a fifth longer, and the lead is this game's skill.
+5. Fish went from four at most to five, drawn harder to the near lanes. Before
+   this, a player who never looked at fish met one only twice a minute.
+
+The bots changed too. They had been leading to the pixel. Here, unlike the
+other three games, **the skill is the lead, not the reaction**: everything is
+telegraphed seconds ahead. So each tier misjudges a lead by a share of it — 12
+%, 22 % and 32 % at 133, 216 and 300 ms — plus a pixel and a half of
+unsteadiness, and gives a fish 6 px of berth the way a person aims *around*
+one.
+
+Sixty runs, twenty per tier:
+
+| | mean | median |
+|---|---|---|
+| 133 ms | 128 s | 131 s |
+| 216 ms | 121 s | 114 s |
+| 300 ms | 109 s | 105 s |
+| pooled | **119 s** | **114 s** |
+
+`PAR_SECONDS` is **110**, a little under them, because the bot plans every
+throw from perfect knowledge of where everything will be and a person reading
+the river by eye does not.
+
+Other numbers from the suite:
+
+- Aiming around fish meets one 0.7 times a minute; throwing without looking
+  meets one 4.3 times.
+- A player who never touches the controls lasts about 38 s.
+- A *beginner* bot (300 ms, misjudging every lead by half, blind to fish) gets
+  48 s at best out of the opening. Without the gentle stretch it gets 32 s.
+
+### Controls
+
+Stick walks the bank; up and down do nothing, and a diagonal walks at full
+pace. The button throws; one hook at a time, fixed where she stood when it
+left. While the hook is out, the short bar at the top left fills back up as it
+comes home.
+
+### What the pictures caught
+
+**No slide finished its story.** The opening card's slides each tell one: a
+line comes up and "x3" shows; a hook meets a fish, is let go and comes home;
+a bag drifts off and the river clouds. The first draft told them in 3.2 s
+loops on slides that are up for 2.2 s, timed off the card's running clock. So
+every slide opened somewhere in the middle and was cut before its point; the
+escape slide never once showed anything escape. Every check passed, because
+each one called the slide at the moments it was asking about. Each story now
+starts when its slide appears, fits inside it, and holds its last moment
+through the fade. The clouding on that slide was a flat grey box and is now
+the game's own silt across the river. The suite holds both halves: each story
+opens at its beginning, and reaches its point inside the slide.
+
+---
+
+## 10. Testing
 
 ```
 tools/run_tests.sh          # or GODOT=/path/to/godot tools/run_tests.sh
@@ -2047,6 +2253,74 @@ about to reach it, or one whose cone lies across its route — a reaction time
 after the threat appears. An earlier version threw at any bird nearby and was
 empty-handed when one turned on it. `FORAGE_BARE` forages the same way and
 never presses the button.
+
+### What Riverstrike's suite holds
+
+`tests/riverstrike_test.gd`. Its first assertion is the one the file exists for:
+
+- **No fish escorts trash off the river** — every frame of a 110-second run,
+  with no exemptions. The run is driven *carelessly*, so the hook meets fish
+  often. It checks three things:
+  - every item before its last stretch keeps its floor of clear throws,
+    sampled in the test against the game's exact answer;
+  - every arrival could be caught from where she stood when it came;
+  - every fish and every piece of trash is exactly on its straight line.
+
+  Verified three ways: by admitting fish unchecked, by giving the startle a real
+  burst of speed, and by spawning trash late in the bank's reach with no
+  catchability check.
+- **Bottles are never the hazard** — every kind of trash is taken by a passing
+  hook, never stops it, never costs a point, and never keeps the hook from what
+  lies beyond it. Verified by making bottles stop the hook.
+- **Leading is required** — late, in the far lane, a throw from under an item
+  misses and a throw led by the hook's travel catches it. Verified with an
+  instant hook.
+- **One throw takes a line**, and scores each item times the line.
+  **Every line the river sends comes up whole**: over a driven run, the items
+  of each line share one catching column to within a pixel, in neighbouring
+  lanes. Verified by letting the hook stop at its first catch, by not
+  multiplying, and by spawning lines unslanted.
+- **A fish stops the hook, and it costs time.** Nearer trash comes up, farther
+  trash does not, and the fish survives. Nothing is lost but time — **timed
+  against a real miss** (a snag in the middle lane has the hook home in 1.17 s;
+  a miss to the far lip takes 0.72 s), not against the game's own constant. The
+  first version compared it to that constant, and setting the let-go to zero
+  passed. Verified by letting the hook through, and with no let-go.
+- **The river clouds and clears** — a light item one notch, a tyre two, the
+  golden none; a single catch nothing; a line of three half a notch. A tyre
+  takes two hooks.
+- **The pace is arithmetic before it is play** — early arrivals well under
+  what single throws clear; late ones above it and under what lines clear.
+- **How hard it is** — the aiming bot at three reaction times, each with its own
+  lead judgement, against `PAR_SECONDS`. Under it:
+  - a run must end;
+  - a **beginner** gets 45 s out of the opening. A competent bot could not carry
+    this check: it outlasted the floor on a river that started at full pace,
+    which is how the first version passed with the gentle stretch removed.
+  - on six paired seeds, aiming around fish at least halves the snags.
+- **The golden scores nothing**, and does not count toward the line it comes
+  up in. Written when the docs, not a check, found it worth 500 points.
+- **Every slide finishes its story** — each opens at its beginning and reaches
+  its point inside the 2.2 s it is up, with the slide opened mid-way through the
+  card's clock as every real slide after the first is. Found by the pictures;
+  verified with the first draft's timings and with the running clock.
+- **The card shows what it says** — on the line slide each item is under the
+  column on the frame the hook reaches its lane, watched through the hook
+  sprite rather than asked of the slant formula. The fish slide's hook never
+  passes the fish, and no caption runs through her.
+- Plus the contract, the curve, a quiet launch, the surface running in step with
+  the trash, draw order (fish < silt < glints < trash < hook < her), she walks
+  only the bank, the hook going straight up and fixed where it was thrown, the
+  golden being catchable, and the art being pixel art.
+
+All 35 sabotages went through a small harness that applies one, runs only the
+checks it should trip, and restores the file. Five got past the checks meant
+to catch them at first, and each of those checks was strengthened until it
+caught its sabotage. The
+suite reads the game's constants once: `get_script_constant_map()` builds a
+fresh dictionary on every call, and asking it inside the bots' planning loop
+made a single 100-second run take over ten minutes. Cached, the whole suite
+takes 40 s.
 
 ### A suite for loading
 
@@ -2283,16 +2557,17 @@ Eight notes that cost real time to learn:
 
 ---
 
-## 10. Parked, not cancelled
+## 11. Parked, not cancelled
 
 All present in `main` at `876d449` and restorable with
 `git checkout 876d449 -- <path>`:
 
-- **Five minigames.** Echo Hollow (walk a remembered pattern), Riverstrike
-  (lead a moving fish, bottles block the bolt), Firefly Lantern (your
-  multiplier is how little light you have left), Temple Bell (rhythm, then
-  rhythm while running errands), Crow Watch (defend a field whose tally only
-  goes down). Riverleap, Acorn Storm and Hush Meadow have come back.
+- **Four minigames.** Echo Hollow (walk a remembered pattern), Firefly Lantern
+  (your multiplier is how little light you have left), Temple Bell (rhythm,
+  then rhythm while running errands), Crow Watch (defend a field whose tally
+  only goes down). Riverleap, Acorn Storm and Hush Meadow have come back, and
+  so has Riverstrike — in name and core only (§9); its parked version, where
+  you led a fish and bottles blocked the bolt, is still at `876d449`.
 - **The shell**: slot-machine card draw, attract screen with idle states,
   results screen with a rank stamp.
 - **The lore**: eight gifts, seventeen cutscenes as data (`src/data/lore.gd`),

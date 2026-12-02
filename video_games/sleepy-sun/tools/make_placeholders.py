@@ -122,6 +122,12 @@ KEEP = {
     "hush_meadow/petal.png", "hush_meadow/hedge.png", "hush_meadow/rock.png",
     "hush_meadow/mote.png", "hush_meadow/pebble.png", "hush_meadow/target.png",
     "hush_meadow/hawk_mark.png", "hush_meadow/hawk.png", "hush_meadow/hawk_shadow.png",
+    # --- Riverstrike ---
+    *(f"riverstrike/{n}.png" for n in (
+        "bottle", "bottle_gold", "can", "bag", "tyre", "tyre_loose", "fish_0", "fish_1",
+        "hook", "rod", "lead_tick", "mark_trash", "mark_heavy", "mark_school",
+        "mark_fish", "plume", "silt", "bank_ground", "bank_lip", "far_trees")),
+    "ui/icon_drop.png",
     "ui/icon_eye.png",
     "ui/icon_flag.png", "ui/icon_clock.png", "ui/pip.png",
     "ui/heart_full.png", "ui/heart_half.png", "ui/heart_empty.png",
