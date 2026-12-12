@@ -23,16 +23,18 @@ const {onRequest} = require("firebase-functions/https");
 // this will be the maximum concurrent request count.
 setGlobalOptions({maxInstances: 10});
 
-// Create and deploy your first functions
-// https://firebase.google.com/docs/functions/get-started
+const MINIMUM_PAYMENT = 15000;
 
 exports.createOrder = onRequest({maxInstances: 5}, (request, response) => {
-    const orderId = crypto.randomUUID;
-    const machineId = request.body[0];
-    const payAmount = request.body[1];
+    const orderId = crypto.randomUUID();
+    const machineId = request.body.machineId;
+    const payAmount = request.body.payAmount;
 
-    if (payAmount < 15000) { // Minimum payment checker
+
+
+    if (!Number.isInteger(payAmount) || payAmount < 15000) { // Minimum payment checker
         response.send("ERROR: MINIMUM PAYMENT NOT PASSED")
+        return;
     }
     // Code of QRIS generation
     response.send("QRCODE PLACEHOLDER");
