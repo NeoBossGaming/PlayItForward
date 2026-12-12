@@ -10,6 +10,8 @@ const {initializeApp} = require("firebase-admin/app");
 // Library for accessing Firestore
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
 
+// const {logger} = require("firebase-functions/logger");
+
 initializeApp(); // Run this app
 const db = getFirestore(); // Get the database
 
@@ -61,19 +63,30 @@ exports.createOrder = onRequest(
       });
     });
 
-exports.createOrder = onRequest(
+exports.checkOrder = onRequest(
     {maxInstances: 5},
     async (request, response) => {
       const orderId = request.body.order_id;
+
+      // orderID validation
+      if (typeof(orderId) !== "string" || orderId === "") {
+        response.status(400).json({
+          error: "INVALID ORDER ID",
+        });
+        return;
+      }
+
+      // Retrieve order data from firestore based on id
       const snap = await db.collection("orders").doc(orderId).get();
-      if (snap.exists)
-      {
+
+      if (snap.exists) {
         response.json({
-          order_id: ordereId,
+          order_id: orderId,
           status: snap.data().status,
         });
+        return;
       }
-      response.status(400).json(({
-        error: "ORDERID NOT FOUND"
-      }))
+      response.status(404).json(({
+        error: "ORDERID NOT FOUND",
+      }));
     });
