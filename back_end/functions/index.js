@@ -10,9 +10,10 @@ const db = getFirestore(); // Get the database
 
 // const logger = require("firebase-functions/logger");
 
-setGlobalOptions({maxInstances: 10}); // Maximum instances that can run per function. An instance can handle multiple requests
+// Maximum instances that can run per function. An instance can handle multiple requests
+setGlobalOptions({maxInstances: 10}); 
 
-const MINIMUM_PAYMENT = 15000; // Minimum amount a machine have to pay per session : Rp 15k
+const MINIMUM_PAYMENT = 15000; // Minimum payment/session: Rp 15k
 
 exports.createOrder = onRequest({maxInstances: 5}, async (request, response) => { // Function for creating a order
   const orderId = crypto.randomUUID();
@@ -20,13 +21,14 @@ exports.createOrder = onRequest({maxInstances: 5}, async (request, response) => 
   const payAmount = request.body.amount;
 
   if (!Number.isInteger(payAmount) || payAmount < MINIMUM_PAYMENT) { // Minimum payment checker
-    response.send("PAYMENT ERROR: INVALID TYPE OR AMOUNT");
+    response.status(400).json({error: "PAYMENT ERROR: INVALID TYPE OR AMOUNT"});
     return;
   }
 
   if (typeof(machineId) != String || machineId === "")
   {
-    response.send("MACHINE ERROR: INVALID MACHINE ID");
+    response.status(400).json({error: "MACHINE ERROR: INVALID MACHINE ID"});
+    return;
   }
   
   // Add order to firestore
@@ -35,7 +37,7 @@ exports.createOrder = onRequest({maxInstances: 5}, async (request, response) => 
     amount: payAmount,
     status: "pending",
     createdAt: FieldValue.serverTimestamp(),
-  })
+  });
 
   response.json({
     order_id: orderId,
