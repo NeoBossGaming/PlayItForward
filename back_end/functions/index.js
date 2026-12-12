@@ -26,7 +26,7 @@ setGlobalOptions({ maxInstances: 10 });
 // Create and deploy your first functions
 // https://firebase.google.com/docs/functions/get-started
 
-exports.createOrder = onRequest((request, response) => {
+exports.createOrder = onRequest({maxInstances: 5}, (request, response) => {
   const orderId = request.params[0];
   const machineId = request.params[1];
   const payAmount = request.params[2];
