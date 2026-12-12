@@ -60,3 +60,20 @@ exports.createOrder = onRequest(
         status: "pending",
       });
     });
+
+exports.createOrder = onRequest(
+    {maxInstances: 5},
+    async (request, response) => {
+      const orderId = request.body.order_id;
+      const snap = await db.collection("orders").doc(orderId).get();
+      if (snap.exists)
+      {
+        response.json({
+          order_id: ordereId,
+          status: snap.data().status,
+        });
+      }
+      response.status(400).json(({
+        error: "ORDERID NOT FOUND"
+      }))
+    });
