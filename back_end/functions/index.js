@@ -27,15 +27,19 @@ const MINIMUM_PAYMENT = 15000;
 
 exports.createOrder = onRequest({maxInstances: 5}, (request, response) => {
     const orderId = crypto.randomUUID();
-    const machineId = request.body.machineId;
-    const payAmount = request.body.payAmount;
+    const machineId = request.body.machine_id;
+    const payAmount = request.body.amount;
 
-
-
-    if (!Number.isInteger(payAmount) || payAmount < 15000) { // Minimum payment checker
-        response.send("ERROR: MINIMUM PAYMENT NOT PASSED")
+    if (!Number.isInteger(payAmount) || payAmount < MINIMUM_PAYMENT) { // Minimum payment checker
+        response.send(String(!Number.isInteger(payAmount)))
         return;
     }
     // Code of QRIS generation
-    response.send("QRCODE PLACEHOLDER");
+    response.json({
+        order_id: orderId,
+        machine_id: machineId,
+        amount: payAmount,
+        qr: "QR_CODE_PLACEHOLDER",
+        status: "pending",
+    });
 });
