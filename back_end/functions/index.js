@@ -27,9 +27,13 @@ setGlobalOptions({maxInstances: 10});
 // https://firebase.google.com/docs/functions/get-started
 
 exports.createOrder = onRequest({maxInstances: 5}, (request, response) => {
-  const orderId = crypto.randomUUID;
-  const machineId = request.body[0];
-  const payAmount = request.body[1];
-  // Code of QRIS generation
-  response.send("QRCODE PLACEHOLDER");
+    const orderId = crypto.randomUUID;
+    const machineId = request.body[0];
+    const payAmount = request.body[1];
+
+    if (payAmount < 15000) { // Minimum payment checker
+        response.send("ERROR: MINIMUM PAYMENT NOT PASSED")
+    }
+    // Code of QRIS generation
+    response.send("QRCODE PLACEHOLDER");
 });
