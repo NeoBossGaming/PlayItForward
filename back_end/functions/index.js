@@ -2,7 +2,7 @@
 const {setGlobalOptions} = require("firebase-functions"); // Library to set settings globaly
 const {onRequest} = require("firebase-functions/https"); // Library for functions that run on command (APIs)
 
-const {intializeApp} = require("firebase-admin/app"); // Library to run this app as an admin to bypass rules
+const {initializeApp} = require("firebase-admin/app"); // Library to run this app as an admin to bypass rules
 const {getFirestore, FieldValue} = require("firebase-admin/firestore"); // Library for accessing Firestore
 
 initializeApp(); // Run this app
