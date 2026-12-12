@@ -23,6 +23,11 @@ exports.createOrder = onRequest({maxInstances: 5}, async (request, response) => 
     response.send("PAYMENT ERROR: INVALID TYPE OR AMOUNT");
     return;
   }
+
+  if (typeof(machineId) != String || machineId === "")
+  {
+    response.send("MACHINE ERROR: INVALID MACHINE ID");
+  }
   
   // Add order to firestore
   await db.collection("orders").doc(orderId).set({
