@@ -108,6 +108,7 @@ exports.markPaid = onRequest(
           response.status(403).json({
             error: "FORBIDDEN REQUEST: NOT RUN BY EMULATOR",
           });
+          return;
         }
 
         // Error Check 1#: Valid request?
