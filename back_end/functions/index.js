@@ -9,9 +9,6 @@ const {onRequest} = require("firebase-functions/https");
 const {initializeApp} = require("firebase-admin/app");
 // Library for accessing Firestore
 const {getFirestore, FieldValue} = require("firebase-admin/firestore");
-const { error } = require("firebase-functions/logger");
-
-// const {logger} = require("firebase-functions/logger");
 
 initializeApp(); // Run this app
 const db = getFirestore(); // Get the database
@@ -24,12 +21,12 @@ setGlobalOptions({maxInstances: 10});
 
 const MINIMUM_PAYMENT = 15000; // Minimum payment/session: Rp 15k
 const STATUS = {
-    PEND: "pending",
-    PAYED: "payed",
-    CONSUMED: "consumed",
-    EXPIRED: "expired",
-    FAILED: "failed",
-}
+  PEND: "pending",
+  PAYED: "payed",
+  CONSUMED: "consumed",
+  EXPIRED: "expired",
+  FAILED: "failed",
+};
 
 // Function for creating a order
 exports.createOrder = onRequest(
@@ -101,25 +98,25 @@ exports.checkOrder = onRequest(
 
 // DEV ONLY: DELETE ON PRODUCTION
 exports.markPayed = onRequest(
-    (maxInstances, 1),
+    {maxInstances: 2},
     async (request, response) => {
       const orderId = request.body.order_id;
-        
+
       // Error Check 1#: Valid request?
       if (typeof(orderId) != "string" || orderId === "") {
         response.status(400).json({
-            error: "REQUEST ERROR: INVALID ORDER ID FORMAT",
-        })
+          error: "REQUEST ERROR: INVALID ORDER ID FORMAT",
+        });
         return;
       }
 
       // If order_id valid, retrieve information from that ID
       const snap = await db.collection("orders").doc(orderId).get();
 
-      // Error Check 2#: Does order exist?      
+      // Error Check 2#: Does order exist?
       if (!snap.exists) {
         response.status(404).json({
-            error: "REQUEST ERROR: ORDER ID DOES NOT EXISTS",
+          error: "REQUEST ERROR: ORDER ID DOES NOT EXISTS",
         });
         return;
       }
@@ -127,15 +124,14 @@ exports.markPayed = onRequest(
       // Error Check 3#: Is status not pending?
       if (snap.data().status !== STATUS.PEND) {
         response.status(409).json({
-            error: "STATUS ERROR: ORDER MUST BE PENDING",
-        })
+          error: "STATUS ERROR: ORDER MUST BE PENDING",
+        });
         return;
       }
-      
+
       // If all errors pass, then we set the payment to paid
       await db.collection("orders").doc(orderId).update({
         status: STATUS.PEND,
-      })
-      
-    }
-)
+      });
+    },
+);
