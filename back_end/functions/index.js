@@ -131,6 +131,11 @@ exports.markPayed = onRequest(
 
       // If all errors pass, then we set the payment to paid
       await db.collection("orders").doc(orderId).update({
+        status: STATUS.PAYED,
+      });
+
+      response.json({
+        order_id: orderId,
         status: STATUS.PEND,
       });
     },
