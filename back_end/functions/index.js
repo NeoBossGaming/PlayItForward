@@ -22,7 +22,7 @@ setGlobalOptions({maxInstances: 10});
 const MINIMUM_PAYMENT = 15000; // Minimum payment/session: Rp 15k
 const STATUS = {
   PEND: "pending",
-  PAYED: "payed",
+  PAID: "paid",
   CONSUMED: "consumed",
   EXPIRED: "expired",
   FAILED: "failed",
@@ -97,46 +97,53 @@ exports.checkOrder = onRequest(
     });
 
 // DEV ONLY: DELETE ON PRODUCTION
-exports.markPayed = onRequest(
+exports.markPaid = onRequest(
     {maxInstances: 2},
     async (request, response) => {
-      const orderId = request.body.order_id;
+      try {
+        const orderId = request.body.order_id;
 
-      // Error Check 1#: Valid request?
-      if (typeof(orderId) != "string" || orderId === "") {
-        response.status(400).json({
-          error: "REQUEST ERROR: INVALID ORDER ID FORMAT",
+        // Error Check 1#: Valid request?
+        if (typeof(orderId) !== "string" || orderId === "") {
+          response.status(400).json({
+            error: "REQUEST ERROR: INVALID ORDER ID FORMAT",
+          });
+          return;
+        }
+
+        // If order_id valid, retrieve information from that ID
+        const snap = await db.collection("orders").doc(orderId).get();
+
+        // Error Check 2#: Does order exist?
+        if (!snap.exists) {
+          response.status(404).json({
+            error: "REQUEST ERROR: ORDER ID DOES NOT EXISTS",
+          });
+          return;
+        }
+
+        // Error Check 3#: Is status not pending?
+        if (snap.data().status !== STATUS.PEND) {
+          response.status(409).json({
+            error: "STATUS ERROR: ORDER MUST BE PENDING",
+          });
+          return;
+        }
+
+        // If all errors pass, then we set the payment to paid
+        await db.collection("orders").doc(orderId).update({
+          status: STATUS.PAID,
         });
-        return;
-      }
 
-      // If order_id valid, retrieve information from that ID
-      const snap = await db.collection("orders").doc(orderId).get();
-
-      // Error Check 2#: Does order exist?
-      if (!snap.exists) {
-        response.status(404).json({
-          error: "REQUEST ERROR: ORDER ID DOES NOT EXISTS",
+        response.json({
+          order_id: orderId,
+          status: STATUS.PAID,
         });
-        return;
-      }
-
-      // Error Check 3#: Is status not pending?
-      if (snap.data().status !== STATUS.PEND) {
-        response.status(409).json({
-          error: "STATUS ERROR: ORDER MUST BE PENDING",
+      } catch (error) {
+        console.error(error);
+        response.status(500).json({
+          error: error,
         });
-        return;
       }
-
-      // If all errors pass, then we set the payment to paid
-      await db.collection("orders").doc(orderId).update({
-        status: STATUS.PAYED,
-      });
-
-      response.json({
-        order_id: orderId,
-        status: STATUS.PEND,
-      });
     },
 );
