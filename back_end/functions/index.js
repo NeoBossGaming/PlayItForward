@@ -142,7 +142,7 @@ exports.markPaid = onRequest(
       } catch (error) {
         console.error(error);
         response.status(500).json({
-          error: error,
+          error: "INTERNAL SERVER ERROR",
         });
       }
     },
