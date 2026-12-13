@@ -84,7 +84,7 @@ func _find_player() -> Node2D:
 
 ## Ends the minigame exactly once. Later calls are ignored, so a race between
 ## "timer ran out" and "player reached the goal" cannot double-report a score.
-func finish(score: int, stats: Dictionary = {}) -> void:
+func finisah(score: int, stats: Dictionary = {}) -> void:
 	if _finished:
 		return
 	_finished = true
