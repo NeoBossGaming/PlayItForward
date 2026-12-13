@@ -103,6 +103,13 @@ exports.markPaid = onRequest(
       try {
         const orderId = request.body.order_id;
 
+        // Admin check: environment emulator?
+        if (process.env.FUNCTIONS_EMULATOR !== "true") {
+          response.status(403).json({
+            error: "FORBIDDEN REQUEST: NOT RUN BY EMULATOR",
+          });
+        }
+
         // Error Check 1#: Valid request?
         if (typeof(orderId) !== "string" || orderId === "") {
           response.status(400).json({
