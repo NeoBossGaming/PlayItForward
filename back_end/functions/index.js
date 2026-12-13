@@ -96,7 +96,7 @@ exports.checkOrder = onRequest(
       }));
     });
 
-// DEV ONLY: DELETE ON PRODUCTION
+// DEV ONLY: DELETE BEFORE DEPLOY
 exports.markPaid = onRequest(
     {maxInstances: 2},
     async (request, response) => {
