@@ -180,7 +180,7 @@ All are HTTPS functions that take a JSON body.
 | `markPaid` | `order_id` | `order_id`, `status: "paid"` | `403` outside the emulator, `400` invalid id, `404` not found, `409` order is not pending, `500` unexpected |
 
 - **Minimum price.** `amount` must be at least **Rp 15,000** per session
-  (`MINIMUM_PAYMENT` in `back_end/functions/index.js`). This is the current
+  (`MINIMUM_PAYMENT` in `back_end/functions/orders.js`). This is the current
   value of one constant, not a pricing decision made in this document.
 - **`markPaid` is a development tool.** It refuses to run unless
   `FUNCTIONS_EMULATOR` is `"true"`, and it is marked in the code to be **deleted
