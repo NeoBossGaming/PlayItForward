@@ -2,20 +2,28 @@
 const {onRequest} = require("firebase-functions/https");
 const {FieldValue} = require("firebase-admin/firestore");
 const {db} = require("./firebase");
-const {STATUS: ORDER_STATUS} = require("./orders");
+
+// Order statuses used here (the full list is STATUS in orders.js)
+const ORDER_STATUS = {
+  PAID: "paid",
+  CONSUMED: "consumed",
+};
 
 const SESSION_STATUS = {
   PLAYING: "playing",
   SUBMITTED: "submitted",
 };
 
-// Par time of each game in seconds (copied from PAR_SECONDS in the game).
+// Each adventure (a Godot project) holds several games (its minigames).
+// par = par time of the game in seconds (copied from PAR_SECONDS in the game).
 // A run cannot last longer than MAX_SECONDS.
-const GAMES = {
-  wind_leaf: {par: 150},
-  acorn_storm: {par: 75},
-  hush_meadow: {par: 75},
-  riverstrike: {par: 110},
+const ADVENTURES = {
+  sleepy_sun: {
+    wind_leaf: {par: 150},
+    acorn_storm: {par: 75},
+    hush_meadow: {par: 75},
+    riverstrike: {par: 110},
+  },
 };
 const MAX_SECONDS = 1800;
 const MAX_SCORE_PER_SECOND = 300; // Placeholder: tune with real play
@@ -56,6 +64,7 @@ exports.startSession = onRequest(
       try {
         const orderId = request.body.order_id;
         const machineId = request.body.machine_id;
+        const adventureId = request.body.adventure_id;
         const gameId = request.body.game_id;
 
         if (typeof(orderId) !== "string" || orderId === "") {
@@ -66,7 +75,11 @@ exports.startSession = onRequest(
           response.status(400).json({error: "INVALID MACHINE ID"});
           return;
         }
-        if (!GAMES[gameId]) {
+        if (!ADVENTURES[adventureId]) {
+          response.status(400).json({error: "INVALID ADVENTURE ID"});
+          return;
+        }
+        if (!ADVENTURES[adventureId][gameId]) {
           response.status(400).json({error: "INVALID GAME ID"});
           return;
         }
@@ -93,6 +106,7 @@ exports.startSession = onRequest(
           transaction.set(db.collection("sessions").doc(sessionId), {
             order_id: orderId,
             machine_id: machineId,
+            adventure_id: adventureId,
             game_id: gameId,
             status: SESSION_STATUS.PLAYING,
             startedAt: FieldValue.serverTimestamp(),
@@ -107,6 +121,7 @@ exports.startSession = onRequest(
 
         response.json({
           session_id: sessionId,
+          adventure_id: adventureId,
           game_id: gameId,
           status: SESSION_STATUS.PLAYING,
         });
@@ -171,9 +186,11 @@ exports.submitScore = onRequest(
 
           // The server works out the score itself
           normalised = getNormalised(
-              survivalMs / 1000, GAMES[session.game_id].par);
+              survivalMs / 1000,
+              ADVENTURES[session.adventure_id][session.game_id].par);
 
           transaction.set(db.collection("scores").doc(sessionId), {
+            adventure_id: session.adventure_id,
             game_id: session.game_id,
             machine_id: session.machine_id,
             initials: initials,
@@ -205,17 +222,27 @@ exports.submitScore = onRequest(
       }
     });
 
-// Read a ranking. game_id "global" (default) ranks all games together.
+// Read a ranking. adventure_id and game_id both default to "global":
+//   neither given            all games of all adventures together
+//   adventure_id only        every game of that adventure together
+//   adventure_id + game_id   one minigame
+// A game_id needs its adventure_id, since game ids belong to an adventure.
 // period is daily, weekly, monthly (default), yearly or global (all time).
 exports.getLeaderboard = onRequest(
     {maxInstances: 5},
     async (request, response) => {
       try {
+        const adventureId = request.body.adventure_id || "global";
         const gameId = request.body.game_id || "global";
         const period = request.body.period || "monthly";
         const limit = request.body.limit || 10;
 
-        if (gameId !== "global" && !GAMES[gameId]) {
+        if (adventureId !== "global" && !ADVENTURES[adventureId]) {
+          response.status(400).json({error: "INVALID ADVENTURE ID"});
+          return;
+        }
+        if (gameId !== "global" &&
+            (adventureId === "global" || !ADVENTURES[adventureId][gameId])) {
           response.status(400).json({error: "INVALID GAME ID"});
           return;
         }
@@ -229,6 +256,9 @@ exports.getLeaderboard = onRequest(
         }
 
         let query = db.collection("scores");
+        if (adventureId !== "global") {
+          query = query.where("adventure_id", "==", adventureId);
+        }
         if (gameId !== "global") {
           query = query.where("game_id", "==", gameId);
         }
@@ -242,6 +272,7 @@ exports.getLeaderboard = onRequest(
         const entries = snap.docs.map((doc, index) => {
           return {
             rank: index + 1,
+            adventure_id: doc.data().adventure_id,
             game_id: doc.data().game_id,
             initials: doc.data().initials,
             normalised: doc.data().normalised,
@@ -249,7 +280,12 @@ exports.getLeaderboard = onRequest(
           };
         });
 
-        response.json({game_id: gameId, period: period, entries: entries});
+        response.json({
+          adventure_id: adventureId,
+          game_id: gameId,
+          period: period,
+          entries: entries,
+        });
       } catch (error) {
         console.error(error);
         response.status(500).json({error: "INTERNAL SERVER ERROR"});

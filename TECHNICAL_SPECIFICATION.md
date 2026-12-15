@@ -178,9 +178,9 @@ All are HTTPS functions that take a JSON body.
 | `createOrder` | `machine_id` (non-empty string), `amount` (whole number, rupiah) | `order_id`, `machine_id`, `amount`, `qr`, `status: "pending"` | `400` invalid amount or machine id |
 | `checkOrder` | `order_id` (non-empty string) | `order_id`, `status` | `400` invalid id, `404` order not found |
 | `markPaid` | `order_id` | `order_id`, `status: "paid"` | `403` outside the emulator, `400` invalid id, `404` not found, `409` order is not pending, `500` unexpected |
-| `startSession` | `order_id`, `machine_id`, `game_id` | `session_id`, `game_id`, `status: "playing"` | `400` invalid input or unknown game, `403` machine does not match the order, `404` order not found, `409` order is not paid |
-| `submitScore` | `session_id`, `survival_ms` (integer), `raw_score` (integer), optional `initials` (three capital letters) | `session_id`, `game_id`, `normalised`, `initials` | `400` invalid input, `404` session not found, `409` session already submitted, `422` implausible result |
-| `getLeaderboard` | optional `game_id` (a game, or `global` for all games), `period` (`daily`, `weekly`, `monthly` default, `yearly`, `global`), `limit` (1 to 50, default 10) | `game_id`, `period`, `entries` of `rank`, `game_id`, `initials`, `normalised`, `survival_ms` | `400` invalid input |
+| `startSession` | `order_id`, `machine_id`, `adventure_id`, `game_id` | `session_id`, `adventure_id`, `game_id`, `status: "playing"` | `400` invalid input or unknown adventure or game, `403` machine does not match the order, `404` order not found, `409` order is not paid |
+| `submitScore` | `session_id`, `survival_ms` (integer), `raw_score` (integer), optional `initials` (three capital letters) | `session_id`, `normalised`, `initials` | `400` invalid input, `404` session not found, `409` session already submitted, `422` implausible result |
+| `getLeaderboard` | optional `adventure_id` (an adventure, or `global`), optional `game_id` (a minigame of that adventure, or `global`), `period` (`daily`, `weekly`, `monthly` default, `yearly`, `global`), `limit` (1 to 50, default 10) | `adventure_id`, `game_id`, `period`, `entries` of `rank`, `adventure_id`, `game_id`, `initials`, `normalised`, `survival_ms` | `400` invalid input |
 
 ### Leaderboard
 
@@ -197,12 +197,12 @@ constants at the top of `leaderboard.js`; the par times copy each game's
 
 Each score stores its day, week (the date of that week's Monday), month and year in Asia/Jakarta time, so
 every ranking is an equality filter ordered by `normalised`. Rankings exist per
-game and across all games, for each of the five periods.
+minigame (`adventure_id` and `game_id`), per adventure (`adventure_id` only) and across everything (neither), for each of the five periods.
 
 | Collection | Key | Fields |
 |---|---|---|
-| `sessions` | random UUID | `order_id`, `machine_id`, `game_id`, `status` (`playing`, `submitted`), `startedAt`, `submittedAt` |
-| `scores` | the session id | `game_id`, `machine_id`, `initials`, `survival_ms`, `raw_score`, `normalised`, `createdAt`, `day`, `week`, `month`, `year` |
+| `sessions` | random UUID | `order_id`, `machine_id`, `adventure_id`, `game_id`, `status` (`playing`, `submitted`), `startedAt` |
+| `scores` | the session id | `adventure_id`, `game_id`, `machine_id`, `initials`, `survival_ms`, `raw_score`, `normalised`, `createdAt`, `day`, `week`, `month`, `year` |
 
 A modified cabinet could still report a plausible but inflated time. The server
 bounds and limits this, and a paid order is needed for every entry.
