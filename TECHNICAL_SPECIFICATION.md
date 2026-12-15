@@ -195,14 +195,14 @@ trusts a client-supplied value. The par times, ceilings and score rate are
 constants at the top of `leaderboard.js`; the par times copy each game's
 `PAR_SECONDS` and the score rate is a placeholder to tune against real play.
 
-Each score stores its day, ISO week, month and year in Asia/Jakarta time, so
+Each score stores its day, week (the date of that week's Monday), month and year in Asia/Jakarta time, so
 every ranking is an equality filter ordered by `normalised`. Rankings exist per
 game and across all games, for each of the five periods.
 
 | Collection | Key | Fields |
 |---|---|---|
 | `sessions` | random UUID | `order_id`, `machine_id`, `game_id`, `status` (`playing`, `submitted`), `startedAt`, `submittedAt` |
-| `scores` | the session id | `game_id`, `machine_id`, `initials`, `survival_ms`, `raw_score`, `normalised`, `createdAt`, `day_key`, `week_key`, `month_key`, `year_key` |
+| `scores` | the session id | `game_id`, `machine_id`, `initials`, `survival_ms`, `raw_score`, `normalised`, `createdAt`, `day`, `week`, `month`, `year` |
 
 A modified cabinet could still report a plausible but inflated time. The server
 bounds and limits this, and a paid order is needed for every entry.

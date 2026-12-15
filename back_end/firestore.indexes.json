@@ -23,7 +23,7 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "day_key",
+          "fieldPath": "day",
           "order": "ASCENDING"
         },
         {
@@ -37,39 +37,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "day_key",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "normalised",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "scores",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "game_id",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "week_key",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "normalised",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "scores",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "week_key",
+          "fieldPath": "day",
           "order": "ASCENDING"
         },
         {
@@ -87,7 +55,7 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "month_key",
+          "fieldPath": "week",
           "order": "ASCENDING"
         },
         {
@@ -101,7 +69,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "month_key",
+          "fieldPath": "week",
           "order": "ASCENDING"
         },
         {
@@ -119,7 +87,7 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "year_key",
+          "fieldPath": "month",
           "order": "ASCENDING"
         },
         {
@@ -133,7 +101,39 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "year_key",
+          "fieldPath": "month",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "normalised",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "scores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "game_id",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "year",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "normalised",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "scores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "year",
           "order": "ASCENDING"
         },
         {
