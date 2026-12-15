@@ -140,3 +140,5 @@ exports.markPaid = onRequest(
       }
     },
 );
+
+exports.STATUS = STATUS;

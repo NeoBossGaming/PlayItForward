@@ -60,7 +60,7 @@ An **adventure** is one Godot project that bundles several minigames
 | Order creation and status check (steps 1–4) | **Built** |
 | Real QRIS gateway behind the QR code and the payment confirmation (step 5) | **Planned.** The QR is a placeholder string, and `markPaid` stands in for the gateway in the emulator only |
 | Payment client inside the Godot project | **Planned.** No game code calls the backend yet |
-| Marking an order `consumed` once its session has started | **Planned.** The status exists and nothing sets it yet |
+| Marking an order `consumed` once its session has started | **Built** in `startSession` (the Godot client does not call it yet) |
 
 The payment step is deliberately **outside the games**. A game starts when it is
 told to and reports a result when it ends; it never touches money. This is the
@@ -165,7 +165,7 @@ pending ──► paid ──► consumed
 |---|---|---|
 | `pending` | order created, waiting for payment | `createOrder` |
 | `paid` | payment confirmed, session not yet started | `markPaid` (emulator only) |
-| `consumed` | the paid session has been started; the order can never be used again | nothing yet |
+| `consumed` | the paid session has been started; the order can never be used again | `startSession` |
 | `expired` | not paid in time | nothing yet |
 | `failed` | payment failed | nothing yet |
 
@@ -178,6 +178,34 @@ All are HTTPS functions that take a JSON body.
 | `createOrder` | `machine_id` (non-empty string), `amount` (whole number, rupiah) | `order_id`, `machine_id`, `amount`, `qr`, `status: "pending"` | `400` invalid amount or machine id |
 | `checkOrder` | `order_id` (non-empty string) | `order_id`, `status` | `400` invalid id, `404` order not found |
 | `markPaid` | `order_id` | `order_id`, `status: "paid"` | `403` outside the emulator, `400` invalid id, `404` not found, `409` order is not pending, `500` unexpected |
+| `startSession` | `order_id`, `machine_id`, `game_id` | `session_id`, `game_id`, `status: "playing"` | `400` invalid input or unknown game, `403` machine does not match the order, `404` order not found, `409` order is not paid |
+| `submitScore` | `session_id`, `survival_ms` (integer), `raw_score` (integer), optional `initials` (three capital letters) | `session_id`, `game_id`, `normalised`, `initials` | `400` invalid input, `404` session not found, `409` session already submitted, `422` implausible result |
+| `getLeaderboard` | optional `game_id` (a game, or `global` for all games), `period` (`daily`, `weekly`, `monthly` default, `yearly`, `global`), `limit` (1 to 50, default 10) | `game_id`, `period`, `entries` of `rank`, `game_id`, `initials`, `normalised`, `survival_ms` | `400` invalid input |
+
+### Leaderboard
+
+One order is one run, and one run is one session. `startSession` turns a `paid`
+order into `consumed` and a `sessions` document in one transaction, so a payment
+can start only one session. `submitScore` accepts one score per session. It
+rejects a survival time longer than the server-measured time since the session
+started (plus 15 s of grace), longer than a per-game ceiling, or paired with a
+raw score above a per-game rate. The server recomputes `normalised` from the
+survival time and the game's par (the same formula as the game), and never
+trusts a client-supplied value. The par times, ceilings and score rate are
+constants at the top of `leaderboard.js`; the par times copy each game's
+`PAR_SECONDS` and the score rate is a placeholder to tune against real play.
+
+Each score stores its day, ISO week, month and year in Asia/Jakarta time, so
+every ranking is an equality filter ordered by `normalised`. Rankings exist per
+game and across all games, for each of the five periods.
+
+| Collection | Key | Fields |
+|---|---|---|
+| `sessions` | random UUID | `order_id`, `machine_id`, `game_id`, `status` (`playing`, `submitted`), `startedAt`, `submittedAt` |
+| `scores` | the session id | `game_id`, `machine_id`, `initials`, `survival_ms`, `raw_score`, `normalised`, `createdAt`, `day_key`, `week_key`, `month_key`, `year_key` |
+
+A modified cabinet could still report a plausible but inflated time. The server
+bounds and limits this, and a paid order is needed for every entry.
 
 - **Minimum price.** `amount` must be at least **Rp 15,000** per session
   (`MINIMUM_PAYMENT` in `back_end/functions/orders.js`). This is the current
@@ -269,7 +297,8 @@ A new game is added to the platform when it:
 |---|---|
 | QRIS gateway provider | Needs dynamic QR generation and a server-to-server payment confirmation |
 | Gateway confirmation endpoint | Replaces `markPaid`; must verify the gateway's signature |
-| Session start and `consumed` | Who marks an order consumed, and how a cabinet that loses power mid-order recovers |
+| Recovery mid-session | A cabinet that loses power after `startSession` leaves a `playing` session and a consumed order; whether that player is refunded or replays is undecided |
+| Leaderboard tuning | The per-game score-rate ceiling is a placeholder; ties are unordered; no profanity filter for initials; the camera option is not designed |
 | Order expiry | How long a `pending` order lives before it becomes `expired` |
 | Endpoint protection | `createOrder` and `checkOrder` are open HTTPS endpoints; nothing yet proves a request comes from a real cabinet (for example App Check or a per-machine key) |
 | Function region | Functions have no region set, so they use the Firebase default, while Firestore is in Jakarta. Putting the functions in `asia-southeast2` too keeps them next to the data and nearer the cabinets |
