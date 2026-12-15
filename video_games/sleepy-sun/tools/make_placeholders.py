@@ -4,7 +4,7 @@
 Nothing in the game references a missing file, so the whole adventure is
 playable today. Every placeholder is a straight file swap: drop a real PNG at
 the same path with the same dimensions and no code changes are needed.
-See docs/ASSET_REQUESTS.md for the list of what to draw.
+The sprites to replace are those this script writes; see its `KEEP` set.
 
     pip install pillow
     python3 tools/make_placeholders.py
