@@ -2,7 +2,7 @@
 const {onRequest} = require("firebase-functions/https");
 const {FieldValue} = require("firebase-admin/firestore");
 const {db} = require("./firebase");
-
+ 
 const MINIMUM_PAYMENT = 15000;
 const STATUS = {
   PEND: "pending",
@@ -140,5 +140,3 @@ exports.markPaid = onRequest(
       }
     },
 );
-
-exports.STATUS = STATUS;
