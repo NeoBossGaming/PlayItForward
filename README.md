@@ -1,6 +1,6 @@
 # Play It Forward
 
-*A public arcade machine that shares its profit.*
+*A public arcade machine that shares what it earns.*
 
 **Created by:** Neo Maxwell Tartan
 **Started:** August 2026
@@ -9,13 +9,14 @@
 
 Play It Forward is a student-led social enterprise. It designs, builds and
 operates arcade cabinets for high-traffic public venues such as shopping malls.
-A passer-by pays a small fee through a dynamic QRIS code and plays an original
-game. The fee is the price of one play session. A fixed share of the profit that
-remains after costs is given to causes that support underserved communities.
+A passer-by pays the price of one play session through a dynamic QRIS code and
+plays an original game. **80% of every payment we receive is given to people who
+need it. The other 20% pays for the upkeep of the cabinets and for developing
+new games.**
 
 The project combines three elements: original games designed for short sessions
 in public, a payment pipeline that starts a session the moment a payment is
-confirmed, and a commitment to share profit that is stated openly to every
+confirmed, and a commitment to share revenue that is stated openly to every
 player.
 
 ## 2. Background
@@ -30,27 +31,38 @@ and a business model that is simple to operate and transparent to the public.
 ## 3. Business Model
 
 Play It Forward is a business that sells a service: a few minutes of a
-well-made game. It is not a charity, and a payment is a purchase and not a
-donation. The cabinet states this plainly to the player.
+well-made game. A payment is the price of a play session. It is a purchase, not
+a donation, and Play It Forward is not a charity, a foundation (*yayasan*) or a
+fundraiser. The cabinet states this plainly to the player. The 80% below is our
+own commitment as a business. It is set in advance and calculated on gross
+revenue, before costs.
 
 ### 3.1 Flow of Money
 
 1. **Payment.** A player pays for a play session through a dynamic QRIS code.
-2. **Costs.** Revenue first covers running costs: payment fees, hardware, venue
-   fees, maintenance and electricity.
-3. **Profit share.** A fixed share, **[X]%**, of the profit that remains is given
-   to **[recipients to be decided]**. The share is set in advance and does not
-   depend on the results of any given year.
-4. **Retained profit.** The profit that is not shared is used only for the
-   maintenance of the arcade cabinets.
+2. **Given out: 80%.** 80% of the payment is set aside to be given to
+   **[recipients to be decided]**, people in need.
+3. **Kept: 20%.** 20% pays for the maintenance of the cabinets and for a
+   research and development reserve. Payment fees, hardware, venue fees and
+   electricity are paid from this share.
+4. **The counter.** Each cabinet shows **Shared so far**: 80% of all the money
+   players have paid, as recorded by our system, in rupiah.
 5. **Reporting.** **[Frequency and format to be decided.]** The amounts earned
-   and shared are made available to the public.
+   and given out are made available to the public.
 
 ### 3.2 Social Enterprise
 
 A social enterprise is a business whose social purpose is built into how it
 earns. The cabinets finance themselves through play sessions, and the shared
-profit gives each session a purpose beyond the game.
+revenue gives each session a purpose beyond the game.
+
+### 3.3 Boards on the Cabinet
+
+- **Game boards.** Every minigame has its own board of best scores: today, this
+  week, this month and all time. A player types a name with the joystick when
+  paying, and it appears next to their score.
+- **Top payers.** The cabinet shows the players who have paid the most in total
+  over all time, and the name of the week's top payer.
 
 ## 4. Product
 

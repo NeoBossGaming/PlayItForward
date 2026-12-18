@@ -9,57 +9,11 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "normalised",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "scores",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "adventure_id",
-          "order": "ASCENDING"
-        },
-        {
           "fieldPath": "game_id",
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "normalised",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "scores",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "day",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "normalised",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "scores",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "adventure_id",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "day",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "normalised",
+          "fieldPath": "raw_score",
           "order": "DESCENDING"
         }
       ]
@@ -81,39 +35,7 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "normalised",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "scores",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "week",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "normalised",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "scores",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "adventure_id",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "week",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "normalised",
+          "fieldPath": "raw_score",
           "order": "DESCENDING"
         }
       ]
@@ -135,39 +57,7 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "normalised",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "scores",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "month",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "normalised",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "scores",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "adventure_id",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "month",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "normalised",
+          "fieldPath": "raw_score",
           "order": "DESCENDING"
         }
       ]
@@ -189,61 +79,21 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "normalised",
+          "fieldPath": "raw_score",
           "order": "DESCENDING"
         }
       ]
     },
     {
-      "collectionGroup": "scores",
+      "collectionGroup": "payer_weeks",
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "year",
+          "fieldPath": "week",
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "normalised",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "scores",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "adventure_id",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "year",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "normalised",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "scores",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "adventure_id",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "game_id",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "year",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "normalised",
+          "fieldPath": "total_paid",
           "order": "DESCENDING"
         }
       ]

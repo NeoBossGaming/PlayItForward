@@ -163,49 +163,14 @@ pending ──► paid ──► consumed
 
 | Status | Meaning | Set by today |
 |---|---|---|
-| `pending` | order created, waiting for payment | `createOrder` |
-| `paid` | payment confirmed, session not yet started | `markPaid` (emulator only) |
-| `consumed` | the paid session has been started; the order can never be used again | `startSession` |
-| `expired` | not paid in time | nothing yet |
-| `failed` | payment failed | nothing yet |
-
-### Endpoints
-
-All are HTTPS functions that take a JSON body.
-
-| Endpoint | Request | Success response | Errors |
-|---|---|---|---|
-| `createOrder` | `machine_id` (non-empty string), `amount` (whole number, rupiah) | `order_id`, `machine_id`, `amount`, `qr`, `status: "pending"` | `400` invalid amount or machine id |
+| `pending` | order created, waiting for payment | `createOrder` | `machine_id` (non-empty string), `amount` (whole number, rupiah), optional `payer_name` (1 to 20 letters, digits, space, `.` `_` `-`; default `Anonymous`) | `order_id`, `machine_id`, `amount`, `payer_name`, `qr`, `status: "pending"` | `400` invalid amount, machine id or name |
 | `checkOrder` | `order_id` (non-empty string) | `order_id`, `status` | `400` invalid id, `404` order not found |
 | `markPaid` | `order_id` | `order_id`, `status: "paid"` | `403` outside the emulator, `400` invalid id, `404` not found, `409` order is not pending, `500` unexpected |
 | `startSession` | `order_id`, `machine_id`, `adventure_id`, `game_id` | `session_id`, `adventure_id`, `game_id`, `status: "playing"` | `400` invalid input or unknown adventure or game, `403` machine does not match the order, `404` order not found, `409` order is not paid |
-| `submitScore` | `session_id`, `survival_ms` (integer), `raw_score` (integer), optional `initials` (three capital letters) | `session_id`, `normalised`, `initials` | `400` invalid input, `404` session not found, `409` session already submitted, `422` implausible result |
-| `getLeaderboard` | optional `adventure_id` (an adventure, or `global`), optional `game_id` (a minigame of that adventure, or `global`), `period` (`daily`, `weekly`, `monthly` default, `yearly`, `global`), `limit` (1 to 50, default 10) | `adventure_id`, `game_id`, `period`, `entries` of `rank`, `adventure_id`, `game_id`, `initials`, `normalised`, `survival_ms` | `400` invalid input |
-
-### Leaderboard
-
-One order is one run, and one run is one session. `startSession` turns a `paid`
-order into `consumed` and a `sessions` document in one transaction, so a payment
-can start only one session. `submitScore` accepts one score per session. It
-rejects a survival time longer than the server-measured time since the session
-started (plus 15 s of grace), longer than a per-game ceiling, or paired with a
-raw score above a per-game rate. The server recomputes `normalised` from the
-survival time and the game's par (the same formula as the game), and never
-trusts a client-supplied value. The par times, ceilings and score rate are
-constants at the top of `leaderboard.js`; the par times copy each game's
-`PAR_SECONDS` and the score rate is a placeholder to tune against real play.
-
-Each score stores its day, week (the date of that week's Monday), month and year in Asia/Jakarta time, so
-every ranking is an equality filter ordered by `normalised`. Rankings exist per
-minigame (`adventure_id` and `game_id`), per adventure (`adventure_id` only) and across everything (neither), for each of the five periods.
-
-| Collection | Key | Fields |
-|---|---|---|
-| `sessions` | random UUID | `order_id`, `machine_id`, `adventure_id`, `game_id`, `status` (`playing`, `submitted`), `startedAt` |
-| `scores` | the session id | `adventure_id`, `game_id`, `machine_id`, `initials`, `survival_ms`, `raw_score`, `normalised`, `createdAt`, `day`, `week`, `month`, `year` |
-
-A modified cabinet could still report a plausible but inflated time. The server
-bounds and limits this, and a paid order is needed for every entry.
+| `submitScore` | `session_id`, `raw_score` (integer, 0 to 100,000,000) | `session_id`, `raw_score` | `400` invalid input, `404` session not found, `409` session already submitted |
+| `getLeaderboard` | `adventure_id`, `game_id`, optional `period` (`daily`, `weekly`, `monthly` default, `all_time`), optional `limit` (1 to 50, default 10: the most entries returned) | `adventure_id`, `game_id`, `period`, `entries` of `rank`, `player_name`, `raw_score` | `400` invalid input |
+| `getSharedTotal` | none | `shared`: 80% of gross revenue, whole rupiah, rounded down | `500` unexpected |
+| `getTopPayers` | none | `all_time`: top 10 of `rank`, `name`, `total_paid`; `this_week`: one `name` and `total_paid`, or `null` | `500` unexpected |
 
 - **Minimum price.** `amount` must be at least **Rp 15,000** per session
   (`MINIMUM_PAYMENT` in `back_end/functions/orders.js`). This is the current
@@ -217,6 +182,40 @@ bounds and limits this, and a paid order is needed for every entry.
 - **Instance limits.** Functions are capped (`maxInstances`: 10 globally, 5 per
   order endpoint, 2 for `markPaid`).
 
+### Leaderboard, payers and the shared total
+
+**Money.** 80% of gross revenue (everything players have paid) is given to
+people in need; 20% is for maintenance and a research and development reserve.
+`SHARE_PERCENT` in `giving.js` is that 80. When an order becomes `paid`, the
+same database transaction adds its amount to `stats/totals.gross_paid` and to
+the payer's totals, so a payment is counted exactly once. Only the gross total
+is stored; `getSharedTotal` computes the share when it is read.
+
+**Payers.** The player types a name with the joystick when ordering. It is
+stored on the order and reused as the name on the game boards, so it is typed
+once. Payers are identified by their name in lowercase (`payers/{name key}`),
+so "Neo Max" and "neo  max" are the same payer. This is a typed name, not an
+identity: two people can share one.
+
+**Game boards.** One order is one run, and one run is one session.
+`startSession` turns a `paid` order into `consumed` and creates a `sessions`
+document in one transaction, so a payment can start only one session.
+`submitScore` accepts one score per session and uses the game's own raw score.
+It checks only the type and a ceiling of 100,000,000. There are no timing or
+rate checks: a cabinet in a public place has little reason to cheat, and every
+entry needs a paid order of at least Rp 15,000. Boards exist per minigame, for
+today, this week (from Monday), this month and all time, in Asia/Jakarta time.
+Equal scores are unordered.
+
+| Collection | Key | Fields |
+|---|---|---|
+| `orders` | random UUID | see Data Model |
+| `sessions` | random UUID | `order_id`, `machine_id`, `adventure_id`, `game_id`, `player_name`, `status` (`playing`, `submitted`), `startedAt` |
+| `scores` | the session id | `adventure_id`, `game_id`, `machine_id`, `player_name`, `raw_score`, `createdAt`, `day`, `week` (date of that Monday), `month` |
+| `payers` | name key | `name`, `total_paid` |
+| `payer_weeks` | week + `_` + name key | `name`, `week`, `total_paid` |
+| `stats` | `totals` | `gross_paid` |
+
 ### Data Model
 
 Collection `orders`, one document per order, keyed by a random UUID:
@@ -225,6 +224,7 @@ Collection `orders`, one document per order, keyed by a random UUID:
 |---|---|---|
 | `machine_id` | string | which cabinet asked |
 | `amount` | integer | rupiah |
+| `payer_name` | string | typed by the player; `Anonymous` if none |
 | `status` | string | one of the statuses above |
 | `createdAt` | timestamp | server time |
 
@@ -297,8 +297,9 @@ A new game is added to the platform when it:
 |---|---|
 | QRIS gateway provider | Needs dynamic QR generation and a server-to-server payment confirmation |
 | Gateway confirmation endpoint | Replaces `markPaid`; must verify the gateway's signature |
+| Recipients of the 80% | Who receives the shared money, and how it is paid out (not decided; it is for people in need) |
 | Recovery mid-session | A cabinet that loses power after `startSession` leaves a `playing` session and a consumed order; whether that player is refunded or replays is undecided |
-| Leaderboard tuning | The per-game score-rate ceiling is a placeholder; ties are unordered; no profanity filter for initials; the camera option is not designed |
+| Leaderboard details | Equal scores are unordered; no profanity filter for names; the camera option is not designed; the payer name is typed, not verified |
 | Order expiry | How long a `pending` order lives before it becomes `expired` |
 | Endpoint protection | `createOrder` and `checkOrder` are open HTTPS endpoints; nothing yet proves a request comes from a real cabinet (for example App Check or a per-machine key) |
 | Function region | Functions have no region set, so they use the Firebase default, while Firestore is in Jakarta. Putting the functions in `asia-southeast2` too keeps them next to the data and nearer the cabinets |

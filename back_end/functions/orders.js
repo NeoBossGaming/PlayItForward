@@ -2,7 +2,8 @@
 const {onRequest} = require("firebase-functions/https");
 const {FieldValue} = require("firebase-admin/firestore");
 const {db} = require("./firebase");
- 
+const {isValidName, cleanName, recordPayment} = require("./giving");
+
 const MINIMUM_PAYMENT = 15000;
 const STATUS = {
   PEND: "pending",
@@ -19,6 +20,7 @@ exports.createOrder = onRequest(
       const orderId = crypto.randomUUID();
       const machineId = request.body.machine_id;
       const payAmount = request.body.amount;
+      const payerName = request.body.payer_name;
 
       // Minimum payment checker
       if (!Number.isInteger(payAmount) || payAmount < MINIMUM_PAYMENT) {
@@ -35,10 +37,18 @@ exports.createOrder = onRequest(
         return;
       }
 
+      if (!isValidName(payerName)) {
+        response.status(400).json({
+          error: "PAYER ERROR: NAME MUST BE 1-20 LETTERS, DIGITS OR . _ -"},
+        );
+        return;
+      }
+
       // Add order to firestore
       await db.collection("orders").doc(orderId).set({
         machine_id: machineId,
         amount: payAmount,
+        payer_name: cleanName(payerName),
         status: STATUS.PEND,
         createdAt: FieldValue.serverTimestamp(),
       });
@@ -47,6 +57,7 @@ exports.createOrder = onRequest(
         order_id: orderId,
         machine_id: machineId,
         amount: payAmount,
+        payer_name: cleanName(payerName),
         qr: "QR_CODE_PLACEHOLDER",
         status: STATUS.PEND,
       });
@@ -104,29 +115,38 @@ exports.markPaid = onRequest(
           return;
         }
 
-        // If order_id valid, retrieve information from that ID
-        const snap = await db.collection("orders").doc(orderId).get();
+        // A transaction checks the order and marks it paid together, and
+        // counts the payment in the same step, so it is counted only once.
+        const orderRef = db.collection("orders").doc(orderId);
+        const error = await db.runTransaction(async (transaction) => {
+          const snap = await transaction.get(orderRef);
 
-        // Error Check 2#: Does order exist?
-        if (!snap.exists) {
-          response.status(404).json({
-            error: "REQUEST ERROR: ORDER ID DOES NOT EXISTS",
-          });
-          return;
-        }
+          // Error Check 2#: Does order exist?
+          if (!snap.exists) {
+            return {
+              code: 404,
+              message: "REQUEST ERROR: ORDER ID DOES NOT EXISTS",
+            };
+          }
 
-        // Error Check 3#: Is status not pending?
-        if (snap.data().status !== STATUS.PEND) {
-          response.status(409).json({
-            error: "STATUS ERROR: ORDER MUST BE PENDING",
-          });
-          return;
-        }
+          // Error Check 3#: Is status not pending?
+          if (snap.data().status !== STATUS.PEND) {
+            return {
+              code: 409,
+              message: "STATUS ERROR: ORDER MUST BE PENDING",
+            };
+          }
 
-        // If all errors pass, then we set the payment to paid
-        await db.collection("orders").doc(orderId).update({
-          status: STATUS.PAID,
+          // If all errors pass, then we set the payment to paid
+          transaction.update(orderRef, {status: STATUS.PAID});
+          recordPayment(transaction, snap.data());
+          return null;
         });
+
+        if (error) {
+          response.status(error.code).json({error: error.message});
+          return;
+        }
 
         response.json({
           order_id: orderId,
