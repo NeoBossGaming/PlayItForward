@@ -19,7 +19,7 @@ const GAMES_DIR := "res://src/minigames"
 func _ready() -> void:
 	await _test_every_game_is_discovered()
 	await _test_the_games_do_not_collide()
-	await _test_the_boot_scene_is_a_game()
+	await _test_the_boot_scene_is_the_shell()
 	await _test_the_rank_bands_cover_everything()
 	await _test_saves_do_not_mix_games()
 	await _test_the_golden_prize_is_rare_but_real()
@@ -103,16 +103,22 @@ func _test_the_games_do_not_collide() -> void:
 	await _frames(1)
 
 
-## The boot scene has to be a game. Nothing else checks it, and a path left
-## behind by a rename gives a blank window with an error in the log rather
-## than anything that looks like a failure.
-func _test_the_boot_scene_is_a_game() -> void:
+## The boot scene has to be the shell, and the shell has to be able to start
+## every game. Nothing else checks the path, and one left behind by a rename
+## gives a blank window with an error in the log rather than anything that
+## looks like a failure. (The games are still playable alone with F5, which
+## is why they are checked separately above.)
+func _test_the_boot_scene_is_the_shell() -> void:
 	var boot := String(ProjectSettings.get_setting("application/run/main_scene", ""))
 	_check(not boot.is_empty(), "project.godot sets no main scene")
+	_check(boot == Cabinet.SHELL_SCENE,
+			"the project boots into %s, not the shell (%s)" % [boot, Cabinet.SHELL_SCENE])
+	_check(ResourceLoader.exists(boot), "the boot scene %s does not exist" % boot)
 	var games := Dev.discover_games()
-	_check(boot in games,
-			"the project boots into %s, which is not one of the games (%s)"
-			% [boot, ", ".join(_names(games))])
+	for id in GameCatalog.ids():
+		_check(GameCatalog.scene_for(id) in games,
+				"the shell offers %s but %s is not a discovered game"
+				% [id, GameCatalog.scene_for(id)])
 	print("  boots into  %s" % boot.get_file().get_basename())
 	await _frames(1)
 

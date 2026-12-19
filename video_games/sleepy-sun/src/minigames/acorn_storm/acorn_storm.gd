@@ -855,25 +855,15 @@ func normalised_score(_raw: int) -> int:
 	return normalised_from_duration(_survived, PAR_SECONDS)
 
 
-## Stands in for the shell while it is parked: results, then straight back in.
-func _on_run_finished(result: MiniGameResult) -> void:
-	var best := Save.best(id)
-	var best_rank := Save.best_normalised(id)
-	Save.submit(id, result.score, result.normalised,
-			int(result.stats.get("goldens", 0)))
-	var card := RunCard.new()
-	add_child(card)
-	var shown_at := Time.get_ticks_msec()
-	card.replay.connect(func() -> void:
-		StartCard.note_idle(Time.get_ticks_msec() - shown_at)
-		Loader.reload())
+## The rows under the score on the results screen.
+func result_lines(result: MiniGameResult) -> Array:
 	var held := int(result.stats.get("survived", 0))
-	card.show_run("ACORN STORM", result.score, [
+	return [
 		["held on", "%d:%02d" % [held / 60, held % 60]],
 		["sunfruit", "%d" % int(result.stats.get("fruit", 0))],
 		["best chain", "x%d" % maxi(int(result.stats.get("chain", 0)), 1)],
 		["acorns taken", "%d" % int(result.stats.get("hits", 0))],
-	] + _golden_row(result), best, result.normalised, best_rank)
+	] + _golden_row(result)
 
 
 ## Only shown when there is one: a row reading "golden 0" on every ordinary

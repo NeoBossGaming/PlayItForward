@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Sleepy Sun"
-run/main_scene="res://src/minigames/wind_leaf/wind_leaf.tscn"
+run/main_scene="res://src/shell/shell.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -21,6 +21,8 @@ Audio="*res://src/autoload/audio.gd"
 Save="*res://src/autoload/save_data.gd"
 Dev="*res://src/autoload/dev.gd"
 Loader="*res://src/autoload/loader.gd"
+Api="*res://src/autoload/api.gd"
+Cabinet="*res://src/shell/cabinet.gd"
 
 [display]
 

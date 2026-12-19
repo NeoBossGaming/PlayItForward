@@ -6,11 +6,11 @@ extends Node2D
 ##   2. The minigame plays out however it likes.
 ##   3. It calls finish(), which emits `finished` and hands control back.
 ##
-## The cabinet shell that used to do step 1 -- the card draw, the lore cutscene,
-## the intro card -- is parked while one game at a time gets finished properly,
-## so for now the game starts itself. The contract is unchanged, which is the
-## point of having one: the shell can be put back in front of it without the
-## game knowing.
+## Played on its own (F5, F4, the editor) a game starts itself and shows its own
+## results card, then replays. Played from the cabinet shell -- a paid run with
+## a session, see Cabinet.has_session() -- it hands its result to the Cabinet
+## and draws nothing: the shell owns what happens before and after. The
+## contract is the same either way, which is the point of having one.
 
 signal finished(result: MiniGameResult)
 
@@ -41,6 +41,10 @@ func _process(delta: float) -> void:
 ## the first frame of play stay separable.
 func begin() -> void:
 	running = true
+	# Tells the shell the lesson is over and play has started. Nothing happens
+	# when the game was not launched by the cabinet.
+	if Cabinet.has_session():
+		Cabinet.game_began()
 
 
 # --- score feedback ----------------------------------------------------------
@@ -84,7 +88,7 @@ func _find_player() -> Node2D:
 
 ## Ends the minigame exactly once. Later calls are ignored, so a race between
 ## "timer ran out" and "player reached the goal" cannot double-report a score.
-func finisah(score: int, stats: Dictionary = {}) -> void:
+func finish(score: int, stats: Dictionary = {}) -> void:
 	if _finished:
 		return
 	_finished = true
@@ -137,3 +141,44 @@ static func curve(seconds: float, gentle_seconds: float, gentle_ceiling: float,
 
 func is_finished() -> bool:
 	return _finished
+
+
+# --- what the shell needs to know about a game ---------------------------------
+
+## The name shown on the results card and in the shell. Kept in GameCatalog so
+## the shell and the game cannot disagree.
+func display_name() -> String:
+	return GameCatalog.name_for(id)
+
+
+## The rows under the score on a results screen, as [label, value] pairs (a
+## third element tints the row). Override this: it is the one thing about the
+## end of a run that differs between games.
+func result_lines(_result: MiniGameResult) -> Array:
+	return []
+
+
+## Connected by each game to `finished` when it is the running scene.
+##
+## With a cabinet session the Cabinet takes over and nothing is drawn here.
+## Otherwise this is the stand-alone behaviour: save, show the results card,
+## and replay on any button.
+func _on_run_finished(result: MiniGameResult) -> void:
+	if Cabinet.has_session():
+		Cabinet.run_finished(result)
+		return
+	var best := Save.best(id)
+	var best_rank := Save.best_normalised(id)
+	Save.submit(id, result.score, result.normalised,
+			int(result.stats.get("goldens", 0)))
+	var card := RunCard.new()
+	add_child(card)
+	var shown_at := Time.get_ticks_msec()
+	card.replay.connect(func() -> void:
+		# A cabinet runs all day. If the results card sat here long enough,
+		# the last player has walked off and whoever presses now probably
+		# needs the controls explained -- see StartCard.note_idle().
+		StartCard.note_idle(Time.get_ticks_msec() - shown_at)
+		Loader.reload())
+	card.show_run(display_name(), result.score, result_lines(result), best,
+			result.normalised, best_rank)
