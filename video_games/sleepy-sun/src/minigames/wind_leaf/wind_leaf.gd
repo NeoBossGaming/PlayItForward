@@ -613,7 +613,7 @@ func _end_run() -> void:
 	})
 
 
-## Stands in for the shell while it is parked: results, then straight back in.
+## The rows under the score on the results screen.
 ## How long you lasted leads, because in an endless game that is the thing you
 ## are actually competing on and the number you will try to beat next credit.
 ## Endless, so the comparable number is how long you lasted. Two and a half
@@ -625,28 +625,15 @@ func normalised_score(_raw: int) -> int:
 	return normalised_from_duration(_survived, PAR_SECONDS)
 
 
-func _on_run_finished(result: MiniGameResult) -> void:
-	var best := Save.best(id)
-	var best_rank := Save.best_normalised(id)
-	Save.submit(id, result.score, result.normalised,
-			int(result.stats.get("goldens", 0)))
-	var card := RunCard.new()
-	add_child(card)
-	var shown_at := Time.get_ticks_msec()
-	card.replay.connect(func() -> void:
-		# A cabinet runs all day. If the results card sat here long enough,
-		# the last player has walked off and whoever presses now probably
-		# needs the controls explained -- see StartCard.note_idle().
-		StartCard.note_idle(Time.get_ticks_msec() - shown_at)
-		Loader.reload())
+func result_lines(result: MiniGameResult) -> Array:
 	var held := int(result.stats.get("survived", 0))
-	card.show_run("RIVERLEAP", result.score, [
+	return [
 		["held on", "%d:%02d" % [held / 60, held % 60]],
 		["chimes", "%d" % int(result.stats.get("chimes", 0))],
 		["best chain", "x%d" % maxi(int(result.stats.get("chain", 0)), 1)],
 		["dodged", "%d" % int(result.stats.get("dodged", 0))],
 		["splashes", "%d" % int(result.stats.get("splashes", 0))],
-	] + _golden_row(result), best, result.normalised, best_rank)
+	] + _golden_row(result)
 
 
 ## Only shown when there is one, because a row reading "golden 0" on every

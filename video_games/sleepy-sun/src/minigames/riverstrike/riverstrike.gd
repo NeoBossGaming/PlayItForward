@@ -1102,24 +1102,14 @@ func normalised_score(_raw: int) -> int:
 	return normalised_from_duration(_survived, PAR_SECONDS)
 
 
-func _on_run_finished(result: MiniGameResult) -> void:
-	var best := Save.best(id)
-	var best_rank := Save.best_normalised(id)
-	Save.submit(id, result.score, result.normalised,
-			int(result.stats.get("goldens", 0)))
-	var card := RunCard.new()
-	add_child(card)
-	var shown_at := Time.get_ticks_msec()
-	card.replay.connect(func() -> void:
-		StartCard.note_idle(Time.get_ticks_msec() - shown_at)
-		Loader.reload())
+func result_lines(result: MiniGameResult) -> Array:
 	var held := int(result.stats.get("survived", 0))
-	card.show_run("RIVERSTRIKE", result.score, [
+	return [
 		["kept clear", "%d:%02d" % [held / 60, held % 60]],
 		["trash", "%d" % int(result.stats.get("trash", 0))],
 		["best throw", "x%d" % maxi(int(result.stats.get("best_throw", 0)), 1)],
 		["fish let go", "%d" % int(result.stats.get("let_go", 0))],
-	] + _golden_row(result), best, result.normalised, best_rank)
+	] + _golden_row(result)
 
 
 func _golden_row(result: MiniGameResult) -> Array:
