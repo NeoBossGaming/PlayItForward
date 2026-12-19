@@ -248,9 +248,10 @@ func _test_one_run_end_to_end() -> void:
 	await _press(&"start")
 	_check(Cabinet.state == State.MENU, "start on ATTRACT led to %s" % _name())
 	await _press(&"act")  # PLAY
-	await _press(&"act")  # name
+	await _press(&"act")  # types "A"
+	await _press(&"start")  # END
 	_check(Cabinet.state == State.TIER_SELECT, "after the name: %s" % _name())
-	_check(Cabinet.ctx.get("name", "?") == "Player", "the name was not kept")
+	_check(Cabinet.ctx.get("name", "?") == "A", "the name was not kept")
 	await _press(&"act")  # Rp 15.000, 1 run
 	await _until(State.AWAITING_PAYMENT)
 	_check(Cabinet.ctx.get("amount", 0) == 15000 and Cabinet.ctx.get("runs", 0) == 1,
@@ -291,9 +292,10 @@ func _test_several_runs_on_one_order() -> void:
 	await _fresh()
 	await _until(State.ATTRACT)
 	await _press(&"start")
-	await _press(&"act")
-	await _press(&"act")
-	await _press(&"move_down")  # Rp 25.000, 2 runs
+	await _press(&"act")  # PLAY
+	await _press(&"act")  # types "A"
+	await _press(&"start")  # END
+	await _press(&"move_right")  # Rp 25.000, 2 runs
 	await _press(&"act")
 	await _until(State.AWAITING_PAYMENT)
 	_check(Cabinet.ctx.get("runs", 0) == 2, "two runs were not asked for")

@@ -30,6 +30,15 @@ but never fewer than the best fixed tier it reaches (25.000 -> 2, 35.000 and
 45.000 -> 3).
 While runs are left, RESULTS leads back to PICK_GAME instead of ATTRACT.
 
+## Name entry and price tiers
+
+`NameEntryScreen` is a stick-driven keyboard over the characters the backend
+accepts (`NameRules`, a copy of `isValidName`): CASE, DEL, SKIP (no name, so the
+backend files it as Anonymous) and END. `TierSelectScreen` shows the three
+tiles and CUSTOM (amount in Rp 1.000 steps, faster when held, then a choice of
+1..N runs; the amount is charged in full). `StickRepeat` gives both the
+held-stick auto-repeat. Tests: `tests/name_tier_test.tscn`.
+
 ## Replacing a placeholder
 
 1. Build the screen as a script extending `Screen` (or a scene whose root does).
