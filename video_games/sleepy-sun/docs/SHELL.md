@@ -25,7 +25,9 @@ themselves live in `src/shell/cabinet_flow.gd`, as data.
 ## One order, N runs
 
 Rp 15.000 = 1 run, Rp 25.000 = 2, Rp 35.000 = 3. A custom amount allows
-`(amount - 15.000) / 10.000` runs at most (Rp 55.000 -> 4), up to Rp 500.000.
+`(amount - 15.000) / 10.000` runs at most (Rp 55.000 -> 4), up to Rp 500.000,
+but never fewer than the best fixed tier it reaches (25.000 -> 2, 35.000 and
+45.000 -> 3).
 While runs are left, RESULTS leads back to PICK_GAME instead of ATTRACT.
 
 ## Replacing a placeholder

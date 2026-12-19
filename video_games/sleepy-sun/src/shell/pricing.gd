@@ -6,7 +6,9 @@ extends RefCounted
 ##   Rp 25.000  ->  2 runs
 ##   Rp 35.000  ->  3 runs
 ##   custom     ->  the player picks 1..max_custom_runs() runs, where
-##                  max = (amount - 15.000) / 10.000, rounded down
+##                  max = (amount - 15.000) / 10.000, rounded down, but never
+##                  fewer than the highest fixed tier the amount reaches
+##                  (so 25.000 -> 2, 35.000 and 45.000 -> 3)
 ##
 ## Example from Neo: a custom Rp 55.000 allows at most 4 runs.
 ##
@@ -25,12 +27,17 @@ const TIERS: Array[Dictionary] = [
 ]
 
 
-## How many runs a custom amount may buy at most. 0 means the amount is too
-## small to be a custom order (below Rp 25.000).
+## How many runs a custom amount may buy at most. 0 means the amount is outside
+## Rp 15.000 - 500.000. Floored at the best fixed tier the amount reaches, so a
+## custom amount is never worse value than a tier it could have bought.
 static func max_custom_runs(amount: int) -> int:
 	if amount < MIN_AMOUNT or amount > MAX_AMOUNT:
 		return 0
-	return (amount - MIN_AMOUNT) / CUSTOM_RUN_STEP
+	var runs: int = (amount - MIN_AMOUNT) / CUSTOM_RUN_STEP
+	for tier in TIERS:
+		if amount >= tier["amount"]:
+			runs = maxi(runs, tier["runs"])
+	return runs
 
 
 ## True when (amount, runs) is a fixed tier, or a custom order within its cap.

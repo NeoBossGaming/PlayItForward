@@ -166,6 +166,12 @@ func _test_pricing() -> void:
 			% Pricing.max_custom_runs(55000))
 	_check(Pricing.is_valid(55000, 4) and not Pricing.is_valid(55000, 5)
 			and not Pricing.is_valid(55000, 0), "the custom cap is not enforced")
+	# The floor: never fewer runs than the best fixed tier reached.
+	_check(Pricing.max_custom_runs(25000) == 2 and Pricing.max_custom_runs(35000) == 3
+			and Pricing.max_custom_runs(45000) == 3 and Pricing.max_custom_runs(15000) == 1,
+			"the custom floor is wrong: %d %d %d %d" % [Pricing.max_custom_runs(15000),
+			Pricing.max_custom_runs(25000), Pricing.max_custom_runs(35000),
+			Pricing.max_custom_runs(45000)])
 	_check(Pricing.max_custom_runs(500000) == 48, "the largest order allows %d runs"
 			% Pricing.max_custom_runs(500000))
 	_check(not Pricing.is_valid(500001, 1) and not Pricing.is_valid(14000, 1),
