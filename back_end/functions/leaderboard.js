@@ -28,7 +28,9 @@ const PERIODS = {
   monthly: "month",
 };
 
-// Start a play session. Turns a paid order into a consumed one.
+// Start a play session. Uses one run of a paid order. An order buys one or
+// more runs (runs_total); it stays paid until its last run is used, then
+// becomes consumed.
 exports.startSession = onRequest(
     {maxInstances: 5},
     async (request, response) => {
@@ -57,9 +59,10 @@ exports.startSession = onRequest(
 
         const sessionId = crypto.randomUUID();
         const orderRef = db.collection("orders").doc(orderId);
+        let runsLeft = 0;
 
         // A transaction makes the read and the writes happen together,
-        // so one payment can never start two sessions.
+        // so one run can never start two sessions.
         const error = await db.runTransaction(async (transaction) => {
           const snap = await transaction.get(orderRef);
 
@@ -69,17 +72,30 @@ exports.startSession = onRequest(
           if (snap.data().machine_id !== machineId) {
             return {code: 403, message: "MACHINE DOES NOT MATCH ORDER"};
           }
-          if (snap.data().status !== ORDER_STATUS.PAID) {
+          const order = snap.data();
+          if (order.status === ORDER_STATUS.CONSUMED) {
+            return {code: 409, message: "NO RUNS LEFT"};
+          }
+          if (order.status !== ORDER_STATUS.PAID) {
             return {code: 409, message: "ORDER MUST BE PAID"};
           }
 
-          transaction.update(orderRef, {status: ORDER_STATUS.CONSUMED});
+          // Orders made before multi-run orders have no run fields: 1 run
+          const runsTotal = order.runs_total || 1;
+          const runNumber = (order.runs_used || 0) + 1;
+          runsLeft = runsTotal - runNumber;
+          transaction.update(orderRef, {
+            runs_used: runNumber,
+            status: runsLeft === 0 ? ORDER_STATUS.CONSUMED :
+              ORDER_STATUS.PAID,
+          });
           transaction.set(db.collection("sessions").doc(sessionId), {
             order_id: orderId,
+            run_number: runNumber,
             machine_id: machineId,
             adventure_id: adventureId,
             game_id: gameId,
-            player_name: snap.data().payer_name,
+            player_name: order.payer_name,
             status: SESSION_STATUS.PLAYING,
             startedAt: FieldValue.serverTimestamp(),
           });
@@ -96,6 +112,7 @@ exports.startSession = onRequest(
           adventure_id: adventureId,
           game_id: gameId,
           status: SESSION_STATUS.PLAYING,
+          runs_left: runsLeft,
         });
       } catch (error) {
         console.error(error);

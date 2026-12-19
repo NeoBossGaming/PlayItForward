@@ -7,6 +7,8 @@ const giving = require("./giving");
 
 exports.createOrder = orders.createOrder;
 exports.checkOrder = orders.checkOrder;
+exports.cancelOrder = orders.cancelOrder;
+exports.extendOrder = orders.extendOrder;
 exports.markPaid = orders.markPaid;
 
 exports.startSession = leaderboard.startSession;
