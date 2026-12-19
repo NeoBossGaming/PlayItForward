@@ -155,26 +155,56 @@ All backend code is in `back_end/`.
 ### Order Lifecycle
 
 ```
-pending ──► paid ──► consumed
+pending ──► paid ──► consumed   (paid stays until the last run is used)
    │
-   ├──► expired
+   ├──► expired     (time to pay ran out)
+   ├──► cancelled   (the player gave up)
    └──► failed
 ```
 
+An order buys one or more **runs**. `startSession` uses one run at a time; the
+order stays `paid` while runs are left and becomes `consumed` with the last one.
+
 | Status | Meaning | Set by today |
 |---|---|---|
-| `pending` | order created, waiting for payment | `createOrder` | `machine_id` (non-empty string), `amount` (whole number, rupiah), optional `payer_name` (1 to 20 letters, digits, space, `.` `_` `-`; default `Anonymous`) | `order_id`, `machine_id`, `amount`, `payer_name`, `qr`, `status: "pending"` | `400` invalid amount, machine id or name |
-| `checkOrder` | `order_id` (non-empty string) | `order_id`, `status` | `400` invalid id, `404` order not found |
-| `markPaid` | `order_id` | `order_id`, `status: "paid"` | `403` outside the emulator, `400` invalid id, `404` not found, `409` order is not pending, `500` unexpected |
-| `startSession` | `order_id`, `machine_id`, `adventure_id`, `game_id` | `session_id`, `adventure_id`, `game_id`, `status: "playing"` | `400` invalid input or unknown adventure or game, `403` machine does not match the order, `404` order not found, `409` order is not paid |
+| `pending` | order created, waiting for payment | `createOrder` |
+| `paid` | payment confirmed, runs left | `markPaid` (dev), gateway later |
+| `consumed` | every run used | `startSession` |
+| `expired` | time to pay ran out | noticed lazily by `checkOrder`, `extendOrder`, `cancelOrder`, `markPaid` |
+| `cancelled` | the player gave up while paying | `cancelOrder` |
+| `failed` | reserved for the payment gateway | nothing yet |
+
+| Endpoint | Input | Output | Errors |
+|---|---|---|---|
+| `createOrder` | `machine_id` (non-empty string), `amount` (whole rupiah, multiple of 1,000, 15,000 to 500,000), optional `runs` (default: the tier's runs, else 1), optional `payer_name` (1 to 20 letters, digits, space, `.` `_` `-`; default `Anonymous`) | `order_id`, `machine_id`, `amount`, `payer_name`, `runs`, `qr` (placeholder), `status: "pending"`, `seconds_left` | `400` invalid amount, runs, machine id or name; `400 NAME NOT ALLOWED` for a rude name |
+| `checkOrder` | `order_id` | `order_id`, `status`, `seconds_left` (0 unless pending), `extensions_left`, `runs_total`, `runs_left` | `400` invalid id, `404` not found |
+| `extendOrder` | `order_id` | `order_id`, `status`, `seconds_left`, `extensions_left` | `400` invalid id, `404` not found, `409` not pending, expired, or extension limit reached |
+| `cancelOrder` | `order_id` | `order_id`, `status: "cancelled"` | `400` invalid id, `404` not found, `409` not pending or expired |
+| `markPaid` | `order_id` | `order_id`, `status: "paid"` | `403` outside the emulator, `400` invalid id, `404` not found, `409` order is not pending or has expired, `500` unexpected |
+| `startSession` | `order_id`, `machine_id`, `adventure_id`, `game_id` | `session_id`, `adventure_id`, `game_id`, `status: "playing"`, `runs_left` | `400` invalid input or unknown adventure or game, `403` machine does not match the order, `404` order not found, `409` order is not paid or has no runs left |
 | `submitScore` | `session_id`, `raw_score` (integer, 0 to 100,000,000) | `session_id`, `raw_score` | `400` invalid input, `404` session not found, `409` session already submitted |
 | `getLeaderboard` | `adventure_id`, `game_id`, optional `period` (`daily`, `weekly`, `monthly` default, `all_time`), optional `limit` (1 to 50, default 10: the most entries returned) | `adventure_id`, `game_id`, `period`, `entries` of `rank`, `player_name`, `raw_score` | `400` invalid input |
 | `getSharedTotal` | none | `shared`: 80% of gross revenue, whole rupiah, rounded down | `500` unexpected |
 | `getTopPayers` | none | `all_time`: top 10 of `rank`, `name`, `total_paid`; `this_week`: one `name` and `total_paid`, or `null` | `500` unexpected |
 
-- **Minimum price.** `amount` must be at least **Rp 15,000** per session
-  (`MINIMUM_PAYMENT` in `back_end/functions/orders.js`). This is the current
-  value of one constant, not a pricing decision made in this document.
+- **Price and runs.** `amount` is at least **Rp 15,000**, at most
+  **Rp 500,000**, in steps of Rp 1,000 (`MINIMUM_PAYMENT`, `MAXIMUM_PAYMENT`,
+  `PAYMENT_STEP` in `back_end/functions/orders.js`). Tiers: Rp 15,000 = 1 run,
+  Rp 25,000 = 2 runs, Rp 35,000 = 3 runs. A custom amount allows at most
+  `(amount - 15,000) / 10,000` runs (rounded down), but never fewer than the
+  highest tier it reaches (Rp 35,000 and 45,000 allow 3), and the cabinet
+  chooses how many with `runs`; for example Rp 55,000 allows up to 4. These are
+  the current values of constants, not pricing decisions made in this document.
+- **Payment window.** An order has `expires_at`, 120 seconds after creation.
+  `extendOrder` adds 60 seconds, at most 3 times. An overdue `pending` order
+  turns `expired` the next time anything touches it, and `markPaid` (and later
+  the gateway path) refuses it, so a late payment is never accepted.
+- **Name filter.** `payer_name` is checked against a blocklist
+  (`back_end/functions/blocklist.js`, Indonesian and English). Case, look-alike
+  characters (`1`=i, `4`=a, `$`=s...), separators and repeated letters are
+  ignored. The list needs a human review.
+- **Tests.** `npm test` in `back_end/` starts the emulators and runs
+  `functions/test/orders.test.js`.
 - **`markPaid` is a development tool.** It refuses to run unless
   `FUNCTIONS_EMULATOR` is `"true"`, and it is marked in the code to be **deleted
   before the first deploy**. In production only the payment gateway may mark an
@@ -197,9 +227,9 @@ once. Payers are identified by their name in lowercase (`payers/{name key}`),
 so "Neo Max" and "neo  max" are the same payer. This is a typed name, not an
 identity: two people can share one.
 
-**Game boards.** One order is one run, and one run is one session.
-`startSession` turns a `paid` order into `consumed` and creates a `sessions`
-document in one transaction, so a payment can start only one session.
+**Game boards.** One run is one session. `startSession` uses one run of a
+`paid` order and creates a `sessions` document in one transaction, so a run
+can start only one session; the order becomes `consumed` with its last run.
 `submitScore` accepts one score per session and uses the game's own raw score.
 It checks only the type and a ceiling of 100,000,000. There are no timing or
 rate checks: a cabinet in a public place has little reason to cheat, and every
@@ -210,7 +240,7 @@ Equal scores are unordered.
 | Collection | Key | Fields |
 |---|---|---|
 | `orders` | random UUID | see Data Model |
-| `sessions` | random UUID | `order_id`, `machine_id`, `adventure_id`, `game_id`, `player_name`, `status` (`playing`, `submitted`), `startedAt` |
+| `sessions` | random UUID | `order_id`, `machine_id`, `adventure_id`, `game_id`, `run_number`, `player_name`, `status` (`playing`, `submitted`), `startedAt` |
 | `scores` | the session id | `adventure_id`, `game_id`, `machine_id`, `player_name`, `raw_score`, `createdAt`, `day`, `week` (date of that Monday), `month` |
 | `payers` | name key | `name`, `total_paid` |
 | `payer_weeks` | week + `_` + name key | `name`, `week`, `total_paid` |
@@ -226,6 +256,10 @@ Collection `orders`, one document per order, keyed by a random UUID:
 | `amount` | integer | rupiah |
 | `payer_name` | string | typed by the player; `Anonymous` if none |
 | `status` | string | one of the statuses above |
+| `runs_total` | integer | runs bought |
+| `runs_used` | integer | runs started so far |
+| `expires_at` | timestamp | when the time to pay runs out |
+| `extensions` | integer | times `extendOrder` was used |
 | `createdAt` | timestamp | server time |
 
 ### Security Model
@@ -299,8 +333,7 @@ A new game is added to the platform when it:
 | Gateway confirmation endpoint | Replaces `markPaid`; must verify the gateway's signature |
 | Recipients of the 80% | Who receives the shared money, and how it is paid out (not decided; it is for people in need) |
 | Recovery mid-session | A cabinet that loses power after `startSession` leaves a `playing` session and a consumed order; whether that player is refunded or replays is undecided |
-| Leaderboard details | Equal scores are unordered; no profanity filter for names; the camera option is not designed; the payer name is typed, not verified |
-| Order expiry | How long a `pending` order lives before it becomes `expired` |
+| Leaderboard details | Equal scores are unordered; the camera option is not designed; the payer name is typed, not verified |
 | Endpoint protection | `createOrder` and `checkOrder` are open HTTPS endpoints; nothing yet proves a request comes from a real cabinet (for example App Check or a per-machine key) |
 | Function region | Functions have no region set, so they use the Firebase default, while Firestore is in Jakarta. Putting the functions in `asia-southeast2` too keeps them next to the data and nearer the cabinets |
 | Machine registry | `machine_id` is accepted as any non-empty string; there is no list of known cabinets |
