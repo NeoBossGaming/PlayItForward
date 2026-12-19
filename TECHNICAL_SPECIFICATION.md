@@ -191,7 +191,8 @@ order stays `paid` while runs are left and becomes `consumed` with the last one.
   **Rp 500,000**, in steps of Rp 1,000 (`MINIMUM_PAYMENT`, `MAXIMUM_PAYMENT`,
   `PAYMENT_STEP` in `back_end/functions/orders.js`). Tiers: Rp 15,000 = 1 run,
   Rp 25,000 = 2 runs, Rp 35,000 = 3 runs. A custom amount allows at most
-  `(amount - 15,000) / 10,000` runs (rounded down, at least 1), and the cabinet
+  `(amount - 15,000) / 10,000` runs (rounded down), but never fewer than the
+  highest tier it reaches (Rp 35,000 and 45,000 allow 3), and the cabinet
   chooses how many with `runs`; for example Rp 55,000 allows up to 4. These are
   the current values of constants, not pricing decisions made in this document.
 - **Payment window.** An order has `expires_at`, 120 seconds after creation.

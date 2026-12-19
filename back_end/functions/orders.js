@@ -30,7 +30,11 @@ const STATUS = {
 // The most runs an amount can buy
 const getMaxRuns = (amount) => {
   const customRuns = Math.floor((amount - MINIMUM_PAYMENT) / CUSTOM_RUN_PRICE);
-  return Math.max(1, customRuns, TIER_RUNS[amount] || 0);
+  // Floor: never fewer runs than the highest fixed tier the amount reaches
+  const tierRuns = Object.keys(TIER_RUNS)
+      .filter((tierAmount) => Number(tierAmount) <= amount)
+      .map((tierAmount) => TIER_RUNS[tierAmount]);
+  return Math.max(1, customRuns, ...tierRuns);
 };
 
 // Seconds left to pay, never below 0

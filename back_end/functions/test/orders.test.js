@@ -38,6 +38,11 @@ test("createOrder: custom amounts and runs", async () => {
   assert.equal((await create({amount: 55000, runs: 5})).status, 400);
   assert.equal((await create({amount: 20000, runs: 1})).status, 200);
   assert.equal((await create({amount: 20000, runs: 2})).status, 400);
+  // floor: never fewer runs than the highest tier reached
+  assert.equal((await create({amount: 30000, runs: 2})).status, 200);
+  assert.equal((await create({amount: 30000, runs: 3})).status, 400);
+  assert.equal((await create({amount: 45000, runs: 3})).status, 200);
+  assert.equal((await create({amount: 45000, runs: 4})).status, 400);
   assert.equal((await create({runs: 0})).status, 400);
   assert.equal((await create({runs: 1.5})).status, 400);
 });
