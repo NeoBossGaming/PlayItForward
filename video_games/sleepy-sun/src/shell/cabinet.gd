@@ -29,6 +29,10 @@ const SHELL_SCENE := "res://src/shell/shell.tscn"
 ## (.gd, constructed with new()) or scene (.tscn, instantiated). Each owning
 ## thread adds ONE line here and builds its screen; nothing else changes.
 const SCREENS := {
+	CabinetFlow.State.ATTRACT: "res://src/shell/screens/attract_screen.gd",
+	CabinetFlow.State.MENU: "res://src/shell/screens/menu_screen.gd",
+	CabinetFlow.State.BOARDS: "res://src/shell/screens/boards_screen.gd",
+	CabinetFlow.State.TOP_PAYERS: "res://src/shell/screens/top_payers_screen.gd",
 	State.CREATING_ORDER: "res://src/shell/payment_screen.gd",
 	State.AWAITING_PAYMENT: "res://src/shell/payment_screen.gd",
 }
