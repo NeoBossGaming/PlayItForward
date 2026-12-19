@@ -28,7 +28,12 @@ const SHELL_SCENE := "res://src/shell/shell.tscn"
 ## Screens that replace a placeholder: state -> path of a Screen script
 ## (.gd, constructed with new()) or scene (.tscn, instantiated). Each owning
 ## thread adds ONE line here and builds its screen; nothing else changes.
-const SCREENS := {}
+const SCREENS := {
+	CabinetFlow.State.ATTRACT: "res://src/shell/screens/attract_screen.gd",
+	CabinetFlow.State.MENU: "res://src/shell/screens/menu_screen.gd",
+	CabinetFlow.State.BOARDS: "res://src/shell/screens/boards_screen.gd",
+	CabinetFlow.State.TOP_PAYERS: "res://src/shell/screens/top_payers_screen.gd",
+}
 
 var state: int = State.BOOT
 ## Everything learned during one visit: name, amount, runs, order_id,

@@ -47,3 +47,26 @@ the same with synthesised input.
 `MiniGame._on_run_finished()` calls `Cabinet.run_finished(result)` and draws
 nothing. A game started alone (F5, F4, the editor) has no session and keeps its
 own results card and replay.
+
+## Attract, menu and boards
+
+Built in `src/shell/screens/` and registered in `Cabinet.SCREENS`.
+
+- **ATTRACT** (`attract_screen.gd`) loops `assets/game/attract/demo.ogv` with
+  the cabinet's message over it: "PLAY TO GIVE", "80% IS SHARED WITH PEOPLE IN
+  NEED!", the running total from `Api.get_shared_total()`, then "PRESS START".
+  Without the video (it has to be recorded, see `tools/record_attract.sh`) a
+  drawn night sky stands in. Any press wakes it. There is deliberately no "how
+  it works" screen, and no charity, donation or foundation wording anywhere.
+- **MENU** (`menu_screen.gd`) is PLAY / BOARDS / TOP PAYERS, with the total
+  underneath. It reports `{"choice": "play" | "boards" | "top_payers"}`.
+- **BOARDS** (`boards_screen.gd`) shows one minigame at a time, ranked by raw
+  score. Left/right change game, up/down change period (daily, weekly,
+  monthly, all time).
+- **TOP_PAYERS** (`top_payers_screen.gd`) shows this week's top payer, the
+  all-time top payer and the next few.
+
+The screens read both the backend's field names (`player_name`, `raw_score`,
+`shared`, `this_week`, `total_paid`) and the mock's older ones, so the
+HTTP client can return either until the two are brought into line.
+`tests/screens_test.tscn` covers them.
