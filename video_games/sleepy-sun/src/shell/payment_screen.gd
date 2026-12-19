@@ -137,6 +137,7 @@ func _create_order() -> void:
 		# is paying cannot lose the runs (Cabinet resumes it at boot).
 		Journal.set_order(String(data["order_id"]), int(ctx.get("runs", 1)))
 		finish(CabinetFlow.DONE, {"order_id": data["order_id"], "qr": data["qr"],
+				"qr_image": data.get("qr_image", ""),
 				"expires_at": data.get("expires_at", 0.0),
 				"runs_left": int(ctx.get("runs", 1)), "message": ""})
 	elif reply["code"] == "NAME_NOT_ALLOWED":
@@ -259,8 +260,10 @@ func _build_awaiting() -> void:
 	qr.position = Vector2(44, 56)
 	qr.size = Vector2(132, 132)
 	qr.payload = String(ctx.get("qr", ""))
+	var real_qr := qr.set_image_base64(String(ctx.get("qr_image", "")))
 	add_child(qr)
-	var note := _place(_label(&"Small", Color(1, 0.7, 0.5)), 196.0, 0.0, 260.0, "PLACEHOLDER QR")
+	var note := _place(_label(&"Small", Color(1, 0.7, 0.5)), 196.0, 0.0, 260.0,
+			"SCAN WITH ANY QRIS APP" if real_qr else "PLACEHOLDER QR")
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.position.x = 40.0
 	note.size.x = 140.0

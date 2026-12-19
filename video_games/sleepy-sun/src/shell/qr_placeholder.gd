@@ -30,6 +30,9 @@ func is_dark(x: int, y: int) -> bool:
 
 
 func _draw() -> void:
+	if has_image():
+		_draw_image()
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), LIGHT)
 	var cell := floorf(minf(size.x, size.y) / float(MODULES + 2))
 	if cell < 1.0:

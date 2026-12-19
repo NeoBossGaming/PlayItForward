@@ -10,6 +10,7 @@ exports.checkOrder = orders.checkOrder;
 exports.cancelOrder = orders.cancelOrder;
 exports.extendOrder = orders.extendOrder;
 exports.markPaid = orders.markPaid;
+exports.midtransNotify = orders.midtransNotify;
 
 exports.startSession = leaderboard.startSession;
 exports.submitScore = leaderboard.submitScore;
