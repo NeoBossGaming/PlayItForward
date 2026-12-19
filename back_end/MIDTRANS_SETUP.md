@@ -11,11 +11,11 @@ MIDTRANS_CLIENT_SECRET=...      # same
 MIDTRANS_PARTNER_ID=...         # optional, defaults to the client id
 MIDTRANS_CHANNEL_ID=...         # 5 digits, from Midtrans
 MIDTRANS_MERCHANT_ID=...        # optional, your MID
-MIDTRANS_PRIVATE_KEY_PATH=/path/to/our_private.pem    # or MIDTRANS_PRIVATE_KEY="-----BEGIN...\n..."
-MIDTRANS_PUBLIC_KEY_PATH=/path/to/midtrans_public.pem # or MIDTRANS_PUBLIC_KEY
+MIDTRANS_PRIVATE_KEY_PATH=/ABSOLUTE/path/to/PlayItForward/back_end/keys/our_private.pem  # or MIDTRANS_PRIVATE_KEY="-----BEGIN...\n..."
+MIDTRANS_PUBLIC_KEY_PATH=/ABSOLUTE/path/to/PlayItForward/back_end/keys/midtrans_public.pem # or MIDTRANS_PUBLIC_KEY
 ```
 
-1. Make our key pair: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out our_private.pem`
+1. Make a `back_end/keys/` folder (git-ignored) and keep every key file there. Make our key pair: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out our_private.pem`
    then `openssl rsa -in our_private.pem -pubout -out our_public.pem`.
 2. Dashboard (Sandbox) > Settings > Access Keys > Payment BI SNAP > Start generate
    credential: paste `our_public.pem`. Midtrans gives the client id, client

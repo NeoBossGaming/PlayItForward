@@ -17,3 +17,14 @@
 **/.env
 **/.env.*
 !**/.env.example
+
+# Midtrans BI-SNAP key files (see back_end/MIDTRANS_SETUP.md). The private key
+# is a secret; the public keys are not, but they belong to one machine's setup,
+# so none of them are tracked.
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+/back_end/keys/
+/back_end/functions/keys/
