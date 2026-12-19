@@ -28,7 +28,10 @@ const SHELL_SCENE := "res://src/shell/shell.tscn"
 ## Screens that replace a placeholder: state -> path of a Screen script
 ## (.gd, constructed with new()) or scene (.tscn, instantiated). Each owning
 ## thread adds ONE line here and builds its screen; nothing else changes.
-const SCREENS := {}
+const SCREENS := {
+	State.CREATING_ORDER: "res://src/shell/payment_screen.gd",
+	State.AWAITING_PAYMENT: "res://src/shell/payment_screen.gd",
+}
 
 var state: int = State.BOOT
 ## Everything learned during one visit: name, amount, runs, order_id,
@@ -138,6 +141,29 @@ func _boot() -> void:
 	var reply: Dictionary = await Api.ping()
 	if state == State.BOOT:
 		advance(CabinetFlow.DONE, {"online": reply["ok"]})
+		if reply["ok"]:
+			_resume_journal_order()
+
+
+## After a power cut: a paid order with runs left goes straight to PICK_GAME;
+## anything else the journal remembers is forgotten. An unreachable backend
+## leaves the entry alone, to be tried at the next boot.
+func _resume_journal_order() -> void:
+	var saved: Dictionary = Journal.order()
+	if saved.is_empty():
+		return
+	var reply: Dictionary = await Api.check_order(String(saved["order_id"]))
+	if not reply["ok"]:
+		if reply["code"] == "ORDER_NOT_FOUND":
+			Journal.clear_order()
+		return
+	var runs_left := int(reply["data"].get("runs_left", 0))
+	if String(reply["data"].get("status", "")) == "paid" and runs_left > 0:
+		if state == State.ATTRACT:
+			go(State.PICK_GAME, {"order_id": saved["order_id"], "runs_left": runs_left,
+					"paid": true})
+	else:
+		Journal.clear_order()
 
 
 func _launch_game() -> void:
