@@ -31,6 +31,10 @@ const SHELL_SCENE := "res://src/shell/shell.tscn"
 const SCREENS := {
 	State.NAME_ENTRY: "res://src/shell/name_entry.gd",
 	State.TIER_SELECT: "res://src/shell/tier_select.gd",
+	CabinetFlow.State.ATTRACT: "res://src/shell/screens/attract_screen.gd",
+	CabinetFlow.State.MENU: "res://src/shell/screens/menu_screen.gd",
+	CabinetFlow.State.BOARDS: "res://src/shell/screens/boards_screen.gd",
+	CabinetFlow.State.TOP_PAYERS: "res://src/shell/screens/top_payers_screen.gd",
 	State.CREATING_ORDER: "res://src/shell/payment_screen.gd",
 	State.AWAITING_PAYMENT: "res://src/shell/payment_screen.gd",
 }
