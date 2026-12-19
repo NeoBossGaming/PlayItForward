@@ -256,8 +256,8 @@ func _test_one_run_end_to_end() -> void:
 	_check(Cabinet.ctx.get("amount", 0) == 15000 and Cabinet.ctx.get("runs", 0) == 1,
 			"the chosen tier was lost: %s" % Cabinet.ctx)
 	_check(String(Cabinet.ctx.get("order_id", "")) != "", "no order id after CREATING_ORDER")
-	await _press(&"act")  # pay (mock)
-	await _until(State.PAID)
+	await Api.dev_mark_paid(String(Cabinet.ctx["order_id"]))  # the emulator pays
+	await _until(State.PAID, 400)
 	await _until(State.PICK_GAME, 400)
 	await _press(&"act")  # RANDOM
 	await _until(State.GAME_INTRO)
@@ -297,7 +297,7 @@ func _test_several_runs_on_one_order() -> void:
 	await _press(&"act")
 	await _until(State.AWAITING_PAYMENT)
 	_check(Cabinet.ctx.get("runs", 0) == 2, "two runs were not asked for")
-	await _press(&"act")
+	await Api.dev_mark_paid(String(Cabinet.ctx["order_id"]))
 	await _until(State.PICK_GAME, 400)
 	await _press(&"act")
 	await _until(State.GAME_INTRO)
