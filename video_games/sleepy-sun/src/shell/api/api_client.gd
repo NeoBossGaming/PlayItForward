@@ -2,9 +2,9 @@ class_name ApiClient
 extends Node
 ## The cabinet's whole view of the backend: one method per Cloud Function.
 ##
-## This is the interface. MockApi implements it in memory (thread 1); the real
-## HTTP client replaces it in thread 2 by extending this class and being
-## assigned to `Api.client`. Screens never talk to a client directly -- they
+## This is the interface. MockApi implements it in memory; HttpApi talks to the
+## Cloud Functions. The `Api` autoload picks one (see ApiConfig) and assigns it
+## to `Api.client`. Screens never talk to a client directly -- they
 ## call the `Api` autoload, which forwards here.
 ##
 ## Every method is awaited and returns the same shape:
@@ -15,9 +15,7 @@ extends Node
 ## NETWORK, NAME_NOT_ALLOWED or INVALID_AMOUNT.
 ##
 ## One order buys N runs (see Pricing). `create_order` therefore takes `runs`,
-## and `start_session` is called once per run and reports `runs_left`. The
-## real backend does not do this yet: it consumes an order on the first
-## startSession, so back_end needs the same change (thread 7).
+## and `start_session` is called once per run and reports `runs_left`.
 
 const NOT_IMPLEMENTED := "NOT_IMPLEMENTED"
 
