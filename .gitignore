@@ -7,3 +7,13 @@
 /back_end/.agents/
 /back_end/.claude/
 /back_end/skills-lock.json
+
+# Secrets. The Midtrans server key lives in back_end/functions/.env on the
+# developer's own machine and must never be committed. .env.example is the
+# blank template and is the only .env-style file that is tracked.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
