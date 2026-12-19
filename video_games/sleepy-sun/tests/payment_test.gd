@@ -14,6 +14,8 @@ var _host: Control = null
 
 
 func _ready() -> void:
+	Journal.path = "user://payment_test_journal.json"
+	Journal.reload()
 	await _test_the_qr_placeholder()
 	await _test_time_format()
 	await _test_creating_the_order()
@@ -27,6 +29,7 @@ func _ready() -> void:
 	await _test_network_errors_while_polling()
 	await _test_a_repeated_paid_answer()
 	await _test_a_payment_in_the_last_moment_counts()
+	await _test_the_journal()
 	_cleanup()
 	get_tree().quit(report("PAYMENT"))
 
@@ -235,6 +238,44 @@ func _test_a_payment_in_the_last_moment_counts() -> void:
 	print("  last call   paid while leaving -> %s" % _name())
 
 
+func _test_the_journal() -> void:
+	# Created: remembered. Paid: kept. Cancelled or timed out: forgotten.
+	var id := await _awaiting()
+	_check(Journal.order().get("order_id", "") == id and Journal.order()["runs_left"] == 1,
+			"a new order should be journaled: %s" % Journal.order())
+	await Api.dev_mark_paid(id)
+	_poll_fast()
+	await _frames(20)
+	_check(Journal.order().get("order_id", "") == id, "a paid order must stay in the journal")
+
+	await _awaiting()
+	await _press(&"back")
+	await _frames(6)
+	_check(Journal.order().is_empty(), "a cancelled order must leave the journal")
+
+	await _awaiting(0.05)
+	await _wait_while(State.AWAITING_PAYMENT, 600)
+	_check(Journal.order().is_empty(), "a timed-out order must leave the journal")
+
+	# Boot after a power cut: a paid order with runs left resumes at PICK_GAME.
+	id = await _awaiting()
+	await Api.dev_mark_paid(id)
+	await _fresh_keep_journal()
+	await _wait_while(State.BOOT, 60)
+	await _frames(20)
+	_check(Cabinet.state == State.PICK_GAME, "a paid order should resume at PICK_GAME: %s" % _name())
+	_check(String(Cabinet.ctx.get("order_id", "")) == id and Cabinet.ctx.get("runs_left", 0) == 1,
+			"the resumed order's context is wrong: %s" % Cabinet.ctx)
+
+	# An unpaid leftover is discarded, not resumed.
+	Journal.set_order("mock_order_999", 1)
+	await _fresh_keep_journal()
+	await _frames(40)
+	_check(Cabinet.state != State.PICK_GAME and Journal.order().is_empty(),
+			"an unknown order must be forgotten, not resumed")
+	print("  journal     created, paid, abandoned, resumed after boot")
+
+
 # --- harness -----------------------------------------------------------------
 
 ## A fresh cabinet with an order created and the QR on screen. Returns its id.
@@ -272,6 +313,7 @@ func _name() -> String:
 
 
 func _fresh(scale: float = 1.0) -> void:
+	Journal.clear_order()
 	if _host != null:
 		_host.queue_free()
 		await _frames(1)
@@ -289,7 +331,23 @@ func _fresh(scale: float = 1.0) -> void:
 	await _frames(3)
 
 
+## A reboot: everything but the journal and the backend is new.
+func _fresh_keep_journal() -> void:
+	var mock := Api.client as MockApi
+	if _host != null:
+		_host.queue_free()
+		await _frames(1)
+	Cabinet.reset()
+	Cabinet.idle_scale = 1.0
+	Api.online = true
+	mock.delay = 0.0
+	_host = Control.new()
+	add_child(_host)
+	Cabinet.attach(_host)
+
+
 func _cleanup() -> void:
+	Journal.clear_order()
 	Cabinet.reset()
 	Cabinet.idle_scale = 1.0
 	if _host != null:

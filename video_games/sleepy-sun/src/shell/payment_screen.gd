@@ -133,6 +133,9 @@ func _create_order() -> void:
 		return
 	if reply["ok"]:
 		var data: Dictionary = reply["data"]
+		# Written the moment the order exists, so a power cut while the player
+		# is paying cannot lose the runs (Cabinet resumes it at boot).
+		Journal.set_order(String(data["order_id"]), int(ctx.get("runs", 1)))
 		finish(CabinetFlow.DONE, {"order_id": data["order_id"], "qr": data["qr"],
 				"expires_at": data.get("expires_at", 0.0),
 				"runs_left": int(ctx.get("runs", 1)), "message": ""})
@@ -218,6 +221,9 @@ func _finish_once(kind: StringName, data: Dictionary = {}) -> void:
 	if _finished:
 		return
 	_finished = true
+	# Only a payment keeps the order: any other ending abandons it.
+	if kind != CabinetFlow.DONE:
+		Journal.clear_order()
 	finish(kind, data)
 
 
