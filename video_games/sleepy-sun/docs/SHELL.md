@@ -15,9 +15,9 @@ themselves live in `src/shell/cabinet_flow.gd`, as data.
   `finish(CabinetFlow.DONE, {...})`, `BACK` or `TIMEOUT`. It never names the
   screen that comes next -- `CabinetFlow.next()` decides. It also keeps its
   own idle clock, set from `CabinetFlow.IDLE`.
-- `Api` (autoload) fronts an `ApiClient`: `MockApi` for now, the HTTP client
-  from the backend-client thread later. Methods are awaited and return
-  `{ok, code, error, data}`.
+- `Api` (autoload) fronts an `ApiClient`: `HttpApi` (the real backend) or
+  `MockApi`. Methods are awaited and return `{ok, code, error, data}`.
+  See "The backend client" below.
 - `GameCatalog` lists the sellable games (ids equal the backend's `game_id`s;
   a test checks this against `back_end/functions/leaderboard.js`).
 - `Pricing` holds what a payment buys.
@@ -70,3 +70,67 @@ The screens read both the backend's field names (`player_name`, `raw_score`,
 `shared`, `this_week`, `total_paid`) and the mock's older ones, so the
 HTTP client can return either until the two are brought into line.
 `tests/screens_test.tscn` covers them.
+
+## The backend client
+
+`Api.client` is chosen once, at start-up, by `ApiConfig`: the launch argument
+`-- --api=http` or `-- --api=mock`, then `mode` in `user://api.cfg`, then a
+default of mock in a debug build (editor, tests) and http in an export.
+
+`user://api.cfg` (all keys optional; the defaults point at the Firebase
+emulator on this machine):
+
+```
+[backend]
+mode = "http"
+base_url = "https://.../"      ; functions live at <base_url>/<name>
+machine_id = "cabinet-1"       ; one per cabinet; startSession checks it
+timeout = 8.0                  ; seconds per attempt
+
+[urls]                          ; 2nd-gen functions each have their own address
+createOrder = "https://createorder-xyz-uc.a.run.app"
+```
+
+`HttpApi` answers in the mock's shapes (so screens do not care which they
+have) and keeps the backend's extras: `check_order` also gives `runs_total`,
+`seconds_left`, `extensions_left`; `create_order` and `extend_order` give an
+`expires_at` (unix time, from this machine's clock) beside `seconds_left`.
+Differences to know about: `submit_score` has no `rank` (the backend does not
+rank on submit); leaderboard rows are `{rank, name, score}`; top payers are
+`{all_time: [{rank, name, amount}], weekly: {name, amount} or {}}`.
+
+Error codes: `NETWORK` (no answer, timeout), `SERVER_ERROR` (5xx),
+`INVALID_AMOUNT`, `INVALID_NAME`, `NAME_NOT_ALLOWED`, `ORDER_NOT_FOUND`,
+`ORDER_NOT_PENDING`, `ORDER_NOT_PAID` (also: no runs left),
+`NO_EXTENSIONS_LEFT`, `UNKNOWN_GAME`, `MACHINE_MISMATCH`, `SESSION_NOT_FOUND`,
+`ALREADY_SUBMITTED`, `NOT_AVAILABLE`, `INVALID_REQUEST`, `REJECTED`. The mapping
+is `HttpApi.code_for()`, pinned to the backend's messages by a test.
+
+Retries: the reads (`check_order`, `get_leaderboard`, `get_shared_total`,
+`get_top_payers`) retry no-answer and 5xx failures twice, after 0.4 s and
+0.8 s. Everything that changes something (`create_order`, `cancel_order`,
+`extend_order`, `start_session`, `submit_score`) is tried once: after a lost
+reply the first try may have worked, so the failure is handed to the screen,
+which decides. `ping` is one attempt with a 4 s timeout.
+
+Online monitor: with the real backend, `Api` pings (`getSharedTotal`) every
+20 s and emits `online_changed` when the answer flips.
+
+`Journal` (autoload, `user://journal.json`, written atomically) keeps what
+must survive a reboot:
+
+- `set_order(order_id, runs_left)`, `set_runs_left(n)`, `order()`,
+  `clear_order()`: the order in progress. Screens write it on create and clear
+  it on any final outcome; at boot, a leftover paid order with runs left goes
+  to PICK_GAME.
+- `queue_score(session_id, score)`, `flush_scores()`, `pending_scores()`: a
+  score that could not be sent. The queue flushes at boot and whenever the
+  cabinet comes back online. A score leaves it when sent, or when the backend
+  says it never will be (`ALREADY_SUBMITTED`, `SESSION_NOT_FOUND`).
+
+`Api.dev_mark_paid()` calls `markPaid`, which the backend itself allows only
+in the emulator; the client refuses outside a debug build.
+
+Tests: `tests/http_api_test.tscn` (fake transport, no server needed) and
+`tests/backend_roundtrip_test.tscn` (the real client against the emulator;
+skips itself when none is running; run it without `--fixed-fps`).
