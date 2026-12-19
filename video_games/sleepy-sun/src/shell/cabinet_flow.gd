@@ -22,6 +22,8 @@ const TIMEOUT := &"timeout"
 const REJECTED := &"rejected"
 ## CREATING_ORDER only: the order could not be created (network or backend).
 const FAILED := &"failed"
+## RESULTS only: the player gives up the runs they have left.
+const FORFEIT := &"forfeit"
 
 ## "No transition": the outcome is not meaningful in this state.
 const NONE := -1
@@ -42,7 +44,7 @@ const IDLE := {
 	State.PAID: {"seconds": 1.5, "resets": false},
 	# The player has paid, so running out of time picks RANDOM for them.
 	State.PICK_GAME: {"seconds": 15.0, "resets": true},
-	State.RESULTS: {"seconds": 20.0, "resets": true},
+	State.RESULTS: {"seconds": 30.0, "resets": true},
 	State.ERROR: {"seconds": 10.0, "resets": false},
 }
 
@@ -124,10 +126,13 @@ static func next(state: int, outcome: StringName, data: Dictionary = {},
 				return State.PICK_GAME
 		State.PICK_GAME:
 			# BACK and TIMEOUT mean nothing here: the player has paid, so the
-			# screen can only move forward. On timeout the SCREEN picks RANDOM
-			# and reports DONE with the game it started.
+			# screen can only move forward. On timeout the SCREEN spins the
+			# roulette and reports DONE with the game it started. A game that
+			# will not start after a few tries is FAILED.
 			if outcome == DONE:
 				return State.GAME_INTRO
+			if outcome == FAILED:
+				return State.ERROR
 		State.GAME_INTRO:
 			if outcome == DONE:
 				return State.PLAYING
@@ -138,11 +143,15 @@ static func next(state: int, outcome: StringName, data: Dictionary = {},
 			if outcome == DONE:
 				return State.RESULTS
 		State.RESULTS:
-			if outcome == DONE or outcome == TIMEOUT:
-				# One order buys N runs: while any are left the next run starts
-				# straight away, and only the last results screen ends the visit.
+			# One order buys N runs: DONE means "continue", so while any are
+			# left the player picks the next game, and the last results screen
+			# ends the visit. FORFEIT, or walking away (TIMEOUT, 30 s), gives
+			# the remaining runs up and ends it too.
+			if outcome == DONE:
 				return State.PICK_GAME if int(ctx.get("runs_left", 0)) > 0 \
 						else State.ATTRACT
+			if outcome == FORFEIT or outcome == TIMEOUT:
+				return State.ATTRACT
 		State.ERROR:
 			if outcome == DONE or outcome == BACK or outcome == TIMEOUT:
 				# Somebody who has already paid and still has runs goes back to

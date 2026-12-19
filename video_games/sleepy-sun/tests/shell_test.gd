@@ -18,6 +18,8 @@ extends SoakBase
 ## The Cabinet is an autoload, so each scenario starts from `_fresh()`.
 
 const State := CabinetFlow.State
+## Frames to let the results screen's input guard (0.7 s) pass.
+const RESULTS_WAIT := 60
 const BACKEND_FILE := "../../back_end/functions/leaderboard.js"
 
 var _host: Control = null
@@ -36,6 +38,8 @@ func _ready() -> void:
 	await _test_back_and_idle_timeouts()
 	await _test_the_payment_window_is_not_reset_by_input()
 	await _test_a_paid_player_cannot_leave_pick_game()
+	await _test_picking_a_game()
+	await _test_results_continue_or_forfeit()
 	await _test_a_refused_name_and_a_failed_order()
 	await _test_losing_the_connection()
 	await _test_games_hand_over_to_the_shell()
@@ -50,7 +54,8 @@ func _test_the_table_is_total() -> void:
 	var reached := {State.BOOT: true}
 	var queue: Array[int] = [State.BOOT]
 	var outcomes: Array[StringName] = [CabinetFlow.DONE, CabinetFlow.BACK,
-			CabinetFlow.TIMEOUT, CabinetFlow.REJECTED, CabinetFlow.FAILED]
+			CabinetFlow.TIMEOUT, CabinetFlow.REJECTED, CabinetFlow.FAILED,
+			CabinetFlow.FORFEIT]
 	var datas: Array[Dictionary] = [{}, {"online": false}, {"choice": "play"},
 			{"choice": "boards"}, {"choice": "top_payers"}]
 	var contexts: Array[Dictionary] = [{}, {"runs_left": 1}, {"runs_left": 1, "paid": true}]
@@ -93,7 +98,7 @@ func _test_the_table_is_total() -> void:
 func _test_idle_limits_match_the_plan() -> void:
 	var plan := {State.MENU: 30.0, State.BOARDS: 30.0, State.TOP_PAYERS: 30.0,
 			State.NAME_ENTRY: 45.0, State.TIER_SELECT: 30.0,
-			State.AWAITING_PAYMENT: 120.0, State.PICK_GAME: 15.0, State.RESULTS: 20.0}
+			State.AWAITING_PAYMENT: 120.0, State.PICK_GAME: 15.0, State.RESULTS: 30.0}
 	for s in plan:
 		_check(is_equal_approx(float(CabinetFlow.idle_for(s)["seconds"]), plan[s]),
 				"%s idles for %.1f s, the plan says %.1f"
@@ -260,8 +265,8 @@ func _test_one_run_end_to_end() -> void:
 	await Api.dev_mark_paid(String(Cabinet.ctx["order_id"]))  # the emulator pays
 	await _until(State.PAID, 400)
 	await _until(State.PICK_GAME, 400)
-	await _press(&"act")  # RANDOM
-	await _until(State.GAME_INTRO)
+	await _press(&"act")  # ROULETTE
+	await _until(State.GAME_INTRO, 900)
 	_check(Cabinet.has_session(), "no session while the game is loading")
 	_check(_loaded.size() > 0 and _loaded[-1] == GameCatalog.scene_for(Cabinet.ctx["game_id"]),
 			"the game's scene was not loaded: %s" % [_loaded])
@@ -275,6 +280,7 @@ func _test_one_run_end_to_end() -> void:
 	_check(not Cabinet.has_session(), "the session outlived the run")
 	Cabinet.attach(_host)  # what shell.gd does when it loads
 	await _until(State.RESULTS)
+	await _frames(RESULTS_WAIT)
 	await _press(&"act")
 	_check(Cabinet.state == State.ATTRACT, "after the only run: %s" % _name())
 	_check(Cabinet.ctx.get("order_id", "") == "" and Cabinet.ctx.get("name", "") == "",
@@ -302,24 +308,26 @@ func _test_several_runs_on_one_order() -> void:
 	await Api.dev_mark_paid(String(Cabinet.ctx["order_id"]))
 	await _until(State.PICK_GAME, 400)
 	await _press(&"act")
-	await _until(State.GAME_INTRO)
+	await _until(State.GAME_INTRO, 900)
 	var first: StringName = Cabinet.ctx["game_id"]
 	_check(Cabinet.ctx["runs_left"] == 1, "one run left expected, got %s" % Cabinet.ctx["runs_left"])
 	Cabinet.game_began()
 	Cabinet.run_finished(MiniGameResult.new(first, 100, 10.0, {}, 100))
 	Cabinet.attach(_host)
 	await _until(State.RESULTS)
+	await _frames(RESULTS_WAIT)
 	await _press(&"act")
 	_check(Cabinet.state == State.PICK_GAME, "with a run left the visit went to %s" % _name())
 	_check(String(Cabinet.ctx.get("order_id", "")) != "", "the order was dropped between runs")
-	await _press(&"act")  # RANDOM again
-	await _until(State.GAME_INTRO)
+	await _press(&"act")  # ROULETTE again
+	await _until(State.GAME_INTRO, 900)
 	_check(Cabinet.ctx["game_id"] != first, "the same game twice in a row")
 	_check(Cabinet.ctx["runs_left"] == 0, "no runs should be left")
 	Cabinet.game_began()
 	Cabinet.run_finished(MiniGameResult.new(Cabinet.ctx["game_id"], 100, 10.0, {}, 100))
 	Cabinet.attach(_host)
 	await _until(State.RESULTS)
+	await _frames(RESULTS_WAIT)
 	await _press(&"act")
 	_check(Cabinet.state == State.ATTRACT, "after the last run: %s" % _name())
 	print("  two runs    one order, two games, then attract")
@@ -400,7 +408,7 @@ func _test_a_paid_player_cannot_leave_pick_game() -> void:
 	id = await _paid_order(1)
 	Cabinet.go(State.PICK_GAME, {"order_id": id, "paid": true, "runs_left": 1,
 			"last_game_id": &"wind_leaf"})
-	await _until(State.GAME_INTRO, 400)
+	await _until(State.GAME_INTRO, 900)
 	_check(Cabinet.state == State.GAME_INTRO, "PICK_GAME never picked for the player")
 	_check(Cabinet.ctx.get("game_id", &"") != &"wind_leaf", "the timeout repeated the last game")
 	_check(Cabinet.has_session(), "the automatic pick started no session")
@@ -412,6 +420,84 @@ func _test_a_paid_player_cannot_leave_pick_game() -> void:
 	await _press(&"act")
 	_check(Cabinet.state == State.PICK_GAME, "an error after paying led to %s" % _name())
 	print("  paid        cannot back out; idle picks random; errors return to the pick")
+
+
+func _test_picking_a_game() -> void:
+	# A manual pick starts exactly that game, at once.
+	await _fresh()
+	var id := await _paid_order(2)
+	Cabinet.go(State.PICK_GAME, {"order_id": id, "paid": true, "runs": 2, "runs_left": 2,
+			"last_game_id": &"acorn_storm"})
+	await _frames(2)
+	await _press(&"move_down")
+	await _press(&"move_down")  # row 2 = the second game
+	await _press(&"act")
+	await _until(State.GAME_INTRO, 60)
+	_check(Cabinet.state == State.GAME_INTRO, "a manual pick led to %s" % _name())
+	_check(Cabinet.ctx.get("game_id", &"") == GameCatalog.ids()[1],
+			"picked row 2 but got %s" % Cabinet.ctx.get("game_id", &""))
+	_check(Cabinet.ctx.get("runs_left", -1) == 1, "the pick did not use up one run")
+
+	# The roulette never repeats the game just played, over many spins.
+	for last in GameCatalog.ids():
+		for i in 40:
+			_check(GameCatalog.random_id(last) != last, "the roulette repeated %s" % last)
+
+	# A game that will not start three times in a row is an ERROR, not a stall.
+	await _fresh()
+	id = await _paid_order(1)
+	Api.client.fail_next("start_session", "NETWORK", 3)
+	Cabinet.go(State.PICK_GAME, {"order_id": id, "paid": true, "runs": 1, "runs_left": 1})
+	await _frames(2)
+	for i in 3:
+		_check(Cabinet.state == State.PICK_GAME, "left PICK_GAME after %d failures" % i)
+		await _press(&"move_down")  # a manual pick starts at once
+		await _press(&"act")
+		await _frames(10)
+	_check(Cabinet.state == State.ERROR, "three failed starts led to %s" % _name())
+	print("  pick game   manual pick, no repeats from the roulette, failures end in ERROR")
+
+
+func _test_results_continue_or_forfeit() -> void:
+	var result := MiniGameResult.new(&"wind_leaf", 1234, 30.0, {}, 400)
+	# Runs left: CONTINUE is the default and leads back to picking.
+	await _fresh()
+	var id := await _paid_order(3)
+	Cabinet.go(State.RESULTS, {"order_id": id, "paid": true, "runs": 3, "runs_left": 2,
+			"game_id": &"wind_leaf", "result": result, "rank": 4})
+	await _frames(RESULTS_WAIT)
+	await _press(&"act")
+	_check(Cabinet.state == State.PICK_GAME, "CONTINUE led to %s" % _name())
+
+	# FORFEIT needs a second press, then ends the visit.
+	await _fresh()
+	id = await _paid_order(3)
+	Cabinet.go(State.RESULTS, {"order_id": id, "paid": true, "runs": 3, "runs_left": 2,
+			"game_id": &"wind_leaf", "result": result})
+	await _frames(RESULTS_WAIT)
+	await _press(&"move_down")
+	await _press(&"act")
+	_check(Cabinet.state == State.RESULTS, "FORFEIT needed no confirmation")
+	await _press(&"act")
+	_check(Cabinet.state == State.ATTRACT, "a confirmed FORFEIT led to %s" % _name())
+	_check(Cabinet.ctx.get("order_id", "") == "", "the visit left data behind after forfeiting")
+
+	# Walking away for 30 s forfeits too (scaled down here).
+	await _fresh(0.05)
+	id = await _paid_order(3)
+	Cabinet.go(State.RESULTS, {"order_id": id, "paid": true, "runs": 3, "runs_left": 2,
+			"game_id": &"wind_leaf", "result": result})
+	await _until(State.ATTRACT, 400)
+	_check(Cabinet.state == State.ATTRACT, "results with runs left never timed out: %s" % _name())
+
+	# The last run: one button, straight to attract.
+	await _fresh()
+	Cabinet.go(State.RESULTS, {"runs": 3, "runs_left": 0, "game_id": &"wind_leaf",
+			"result": result})
+	await _frames(RESULTS_WAIT)
+	await _press(&"act")
+	_check(Cabinet.state == State.ATTRACT, "FINISH on the last run led to %s" % _name())
+	print("  results     continue, confirmed forfeit, 30 s walk-away, finish")
 
 
 func _test_a_refused_name_and_a_failed_order() -> void:
@@ -539,9 +625,10 @@ func _on_state_changed(_old: int, new_state: int) -> void:
 
 
 func _paid_order(runs: int, pay: bool = true) -> String:
-	var amount := 15000 if runs == 1 else 25000
+	var amount: int = 15000 + 10000 * (runs - 1)
 	var order: Dictionary = await Api.create_order("Ana", amount, runs)
-	var id: String = order["data"]["order_id"]
+	_check(order["ok"], "_paid_order(%d): %s" % [runs, order])
+	var id: String = order["data"].get("order_id", "")
 	if pay:
 		await Api.dev_mark_paid(id)
 	return id
