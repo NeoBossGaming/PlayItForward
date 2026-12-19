@@ -58,7 +58,7 @@ An **adventure** is one Godot project that bundles several minigames
 | Part | Status |
 |---|---|
 | Order creation and status check (steps 1–4) | **Built** |
-| Real QRIS gateway behind the QR code and the payment confirmation (step 5) | **Planned.** The QR is a placeholder string, and `markPaid` stands in for the gateway in the emulator only |
+| Real QRIS gateway behind the QR code and the payment confirmation (step 5) | **Built, untested against Midtrans sandbox** (Midtrans BI-SNAP Core API: `createOrder` asks for a real QRIS, `midtransNotify` confirms payment). Without credentials only the emulator works, with a placeholder QR and `markPaid`. Setup: `back_end/MIDTRANS_SETUP.md` |
 | Payment client inside the Godot project | **Planned.** No game code calls the backend yet |
 | Marking an order `consumed` once its session has started | **Built** in `startSession` (the Godot client does not call it yet) |
 
@@ -168,19 +168,20 @@ order stays `paid` while runs are left and becomes `consumed` with the last one.
 | Status | Meaning | Set by today |
 |---|---|---|
 | `pending` | order created, waiting for payment | `createOrder` |
-| `paid` | payment confirmed, runs left | `markPaid` (dev), gateway later |
+| `paid` | payment confirmed, runs left | `midtransNotify` (Midtrans), `markPaid` (emulator only) |
 | `consumed` | every run used | `startSession` |
 | `expired` | time to pay ran out | noticed lazily by `checkOrder`, `extendOrder`, `cancelOrder`, `markPaid` |
 | `cancelled` | the player gave up while paying | `cancelOrder` |
-| `failed` | reserved for the payment gateway | nothing yet |
+| `failed` | reserved | nothing yet |
 
 | Endpoint | Input | Output | Errors |
 |---|---|---|---|
-| `createOrder` | `machine_id` (non-empty string), `amount` (whole rupiah, multiple of 1,000, 15,000 to 500,000), optional `runs` (default: the tier's runs, else 1), optional `payer_name` (1 to 20 letters, digits, space, `.` `_` `-`; default `Anonymous`) | `order_id`, `machine_id`, `amount`, `payer_name`, `runs`, `qr` (placeholder), `status: "pending"`, `seconds_left` | `400` invalid amount, runs, machine id or name; `400 NAME NOT ALLOWED` for a rude name |
+| `createOrder` | `machine_id` (non-empty string), `amount` (whole rupiah, multiple of 1,000, 15,000 to 500,000), optional `runs` (default: the tier's runs, else 1), optional `payer_name` (1 to 20 letters, digits, space, `.` `_` `-`; default `Anonymous`) | `order_id`, `machine_id`, `amount`, `payer_name`, `runs`, `qr` (the QRIS string; a placeholder in the emulator), `qr_image` (base64 PNG of the QR, empty in the emulator), `status: "pending"`, `seconds_left` | `400` invalid amount, runs, machine id or name; `400 NAME NOT ALLOWED` for a rude name; `502` Midtrans refused or failed; `503` payment not configured (deployed without credentials) |
 | `checkOrder` | `order_id` | `order_id`, `status`, `seconds_left` (0 unless pending), `extensions_left`, `runs_total`, `runs_left` | `400` invalid id, `404` not found |
 | `extendOrder` | `order_id` | `order_id`, `status`, `seconds_left`, `extensions_left` | `400` invalid id, `404` not found, `409` not pending, expired, or extension limit reached |
 | `cancelOrder` | `order_id` | `order_id`, `status: "cancelled"` | `400` invalid id, `404` not found, `409` not pending or expired |
 | `markPaid` | `order_id` | `order_id`, `status: "paid"` | `403` outside the emulator, `400` invalid id, `404` not found, `409` order is not pending or has expired, `500` unexpected |
+| `midtransNotify` | Called by Midtrans, not the cabinet: a signed `POST` (`X-SIGNATURE`, `X-TIMESTAMP`) with `originalPartnerReferenceNo` (our order id), `latestTransactionStatus`, `amount` | `responseCode`, `responseMessage` | `401` bad signature, `400` no order id, `405` not POST, `500` unexpected |
 | `startSession` | `order_id`, `machine_id`, `adventure_id`, `game_id` | `session_id`, `adventure_id`, `game_id`, `status: "playing"`, `runs_left` | `400` invalid input or unknown adventure or game, `403` machine does not match the order, `404` order not found, `409` order is not paid or has no runs left |
 | `submitScore` | `session_id`, `raw_score` (integer, 0 to 100,000,000) | `session_id`, `raw_score` | `400` invalid input, `404` session not found, `409` session already submitted |
 | `getLeaderboard` | `adventure_id`, `game_id`, optional `period` (`daily`, `weekly`, `monthly` default, `all_time`), optional `limit` (1 to 50, default 10: the most entries returned) | `adventure_id`, `game_id`, `period`, `entries` of `rank`, `player_name`, `raw_score` | `400` invalid input |
@@ -197,18 +198,20 @@ order stays `paid` while runs are left and becomes `consumed` with the last one.
   the current values of constants, not pricing decisions made in this document.
 - **Payment window.** An order has `expires_at`, 120 seconds after creation.
   `extendOrder` adds 60 seconds, at most 3 times. An overdue `pending` order
-  turns `expired` the next time anything touches it, and `markPaid` (and later
-  the gateway path) refuses it, so a late payment is never accepted.
+  turns `expired` the next time anything touches it, and `markPaid` and
+  `midtransNotify` refuse it, so a late payment never starts a session. The
+  order is flagged `late_payment: true` so a person can refund or honour it.
 - **Name filter.** `payer_name` is checked against a blocklist
   (`back_end/functions/blocklist.js`, Indonesian and English). Case, look-alike
   characters (`1`=i, `4`=a, `$`=s...), separators and repeated letters are
   ignored. The list needs a human review.
 - **Tests.** `npm test` in `back_end/` starts the emulators and runs
   `functions/test/orders.test.js`.
-- **`markPaid` is a development tool.** It refuses to run unless
-  `FUNCTIONS_EMULATOR` is `"true"`, and it is marked in the code to be **deleted
-  before the first deploy**. In production only the payment gateway may mark an
-  order paid.
+- **`markPaid` is a debug tool.** It refuses to run unless
+  `FUNCTIONS_EMULATOR` is `"true"`, so in production only a Midtrans
+  notification whose signature verifies (and whose amount matches the order)
+  can mark an order paid. Notifications are idempotent: a repeat is accepted
+  and counted once.
 - **Instance limits.** Functions are capped (`maxInstances`: 10 globally, 5 per
   order endpoint, 2 for `markPaid`).
 
@@ -329,8 +332,7 @@ A new game is added to the platform when it:
 
 | Decision | Notes |
 |---|---|
-| QRIS gateway provider | Needs dynamic QR generation and a server-to-server payment confirmation |
-| Gateway confirmation endpoint | Replaces `markPaid`; must verify the gateway's signature |
+| Midtrans production | Sandbox first; production needs its own credentials, notification URL and IP allow-listing |
 | Recipients of the 80% | Who receives the shared money, and how it is paid out (not decided; it is for people in need) |
 | Recovery mid-session | A cabinet that loses power after `startSession` leaves a `playing` session and a consumed order; whether that player is refunded or replays is undecided |
 | Leaderboard details | Equal scores are unordered; the camera option is not designed; the payer name is typed, not verified |

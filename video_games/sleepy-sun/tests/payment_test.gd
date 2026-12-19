@@ -54,6 +54,10 @@ func _test_the_qr_placeholder() -> void:
 	_check(differs, "different payloads must draw different pictures")
 	_check(a.is_dark(0, 0) and not a.is_dark(1, 1) and a.is_dark(3, 3),
 			"the top-left finder square is malformed")
+	_check(not a.set_image_base64("") and not a.set_image_base64("bm90YW5pbWFnZQ=="),
+			"empty or broken pictures must fall back to the placeholder")
+	_check(a.set_image_base64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+			and a.has_image(), "a real PNG from the gateway should be drawn")
 	print("  qr          placeholder is deterministic and payload-dependent")
 	for q in [a, b, c]:
 		q.free()

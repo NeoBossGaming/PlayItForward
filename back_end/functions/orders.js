@@ -4,6 +4,7 @@ const {FieldValue, Timestamp} = require("firebase-admin/firestore");
 const {db} = require("./firebase");
 const {isValidName, cleanName, recordPayment} = require("./giving");
 const {isNameAllowed} = require("./blocklist");
+const midtrans = require("./midtrans");
 
 const MINIMUM_PAYMENT = 15000;
 const MAXIMUM_PAYMENT = 500000;
@@ -103,10 +104,33 @@ exports.createOrder = onRequest(
         return;
       }
 
-      // Add order to firestore
+      // Ask Midtrans for the real QRIS code. Without credentials only the
+      // emulator may go on, with a placeholder, so tests and debug builds
+      // work; a deployed backend refuses instead of selling a fake QR.
       const expiresAt = Timestamp.fromMillis(
           Date.now() + PAYMENT_WINDOW_SECONDS * 1000);
+      let qr = {qrContent: "QR_CODE_PLACEHOLDER", qrImage: "", referenceNo: ""};
+      if (midtrans.isConfigured()) {
+        try {
+          // The QR stays valid for the longest the order can be extended to
+          // (our own expires_at decides when the order is really over).
+          const longest = Date.now() + (PAYMENT_WINDOW_SECONDS +
+              EXTEND_SECONDS * MAX_EXTENSIONS) * 1000;
+          qr = await midtrans.generateQris({
+            orderId, amount: payAmount, validUntil: new Date(longest)});
+        } catch (error) {
+          console.error(error);
+          response.status(502).json({error: "PAYMENT PROVIDER ERROR"});
+          return;
+        }
+      } else if (process.env.FUNCTIONS_EMULATOR !== "true") {
+        response.status(503).json({error: "PAYMENT NOT CONFIGURED"});
+        return;
+      }
+
+      // Add order to firestore
       await db.collection("orders").doc(orderId).set({
+        midtrans_reference_no: qr.referenceNo,
         machine_id: machineId,
         amount: payAmount,
         payer_name: cleanName(payerName),
@@ -124,7 +148,8 @@ exports.createOrder = onRequest(
         amount: payAmount,
         payer_name: cleanName(payerName),
         runs: runs,
-        qr: "QR_CODE_PLACEHOLDER",
+        qr: qr.qrContent,
+        qr_image: qr.qrImage,
         status: STATUS.PEND,
         seconds_left: PAYMENT_WINDOW_SECONDS,
       });
@@ -250,7 +275,110 @@ exports.extendOrder = onRequest(
       };
     }));
 
-// DEV ONLY: DELETE BEFORE DEPLOY
+// Mark a pending order paid and count the payment, in one transaction so it
+// is counted only once. Returns null on success, or {code, message}.
+const markOrderPaid = (orderId, checkOrder = () => null) => {
+  const orderRef = db.collection("orders").doc(orderId);
+  return db.runTransaction(async (transaction) => {
+    const snap = await transaction.get(orderRef);
+
+    // Error Check 1#: Does order exist?
+    if (!snap.exists) {
+      return {code: 404, message: "REQUEST ERROR: ORDER ID DOES NOT EXISTS"};
+    }
+    const order = snap.data();
+
+    // Idempotent: the gateway may repeat a notification
+    if (order.status === STATUS.PAID || order.status === STATUS.CONSUMED) {
+      return {code: 200, message: "ALREADY PAID"};
+    }
+
+    // Error Check 2#: does the payment match the order?
+    const mismatch = checkOrder(order);
+    if (mismatch) {
+      return {code: 400, message: mismatch};
+    }
+
+    // Error Check 3#: Did the time to pay run out?
+    if (expireIfOverdue(transaction, orderRef, order)) {
+      return {code: 409, message: "STATUS ERROR: ORDER EXPIRED"};
+    }
+
+    // Error Check 4#: Is status not pending?
+    if (order.status !== STATUS.PEND) {
+      return {code: 409, message: "STATUS ERROR: ORDER MUST BE PENDING"};
+    }
+
+    transaction.update(orderRef, {status: STATUS.PAID});
+    recordPayment(transaction, order);
+    return null;
+  });
+};
+
+// Midtrans tells us a QRIS payment finished. Anyone can call a public URL, so
+// the signature (made with Midtrans's private key) is checked first; nothing is
+// believed before that. Midtrans retries on anything but HTTP 200.
+const NOTIFY_OK = {
+  responseCode: "2005200",
+  responseMessage: "Request has been processed successfully",
+};
+exports.midtransNotify = onRequest(
+    {maxInstances: 5},
+    async (request, response) => {
+      try {
+        if (request.method !== "POST") {
+          response.status(405).json({error: "METHOD NOT ALLOWED"});
+          return;
+        }
+        const config = midtrans.getConfig();
+        const rawBody = request.rawBody ? request.rawBody.toString("utf8") : "";
+        const valid = midtrans.verifyNotification(rawBody,
+            request.get("X-TIMESTAMP"), request.get("X-SIGNATURE"),
+            config.midtransPublicKey);
+        if (!valid) {
+          response.status(401).json({
+            responseCode: "4015200",
+            responseMessage: "Unauthorized. Signature"});
+          return;
+        }
+
+        const body = JSON.parse(rawBody);
+        const orderId = body.originalPartnerReferenceNo;
+        if (typeof(orderId) !== "string" || orderId === "") {
+          response.status(400).json({
+            responseCode: "4005201", responseMessage: "Invalid field format"});
+          return;
+        }
+        // Only a paid status changes anything. Pending, failed, expired and
+        // refunded notifications are acknowledged and ignored.
+        if (body.latestTransactionStatus !== midtrans.NOTIFY_PAID) {
+          response.json(NOTIFY_OK);
+          return;
+        }
+
+        const paidAmount = Number(body.amount && body.amount.value);
+        const error = await markOrderPaid(orderId, (order) =>
+          paidAmount === order.amount ? null : "AMOUNT DOES NOT MATCH ORDER");
+        if (error && error.code !== 200) {
+          // 404/400 mean this payment is not one of our open orders. Log it
+          // for a human (money may have moved) and stop Midtrans retrying
+          // only when retrying cannot help.
+          console.error("midtransNotify not applied", orderId, error);
+          if (error.code === 409) {
+            await db.collection("orders").doc(orderId).update({
+              late_payment: true}).catch(() => null);
+          }
+        }
+        response.json(NOTIFY_OK);
+      } catch (error) {
+        console.error(error);
+        response.status(500).json({
+          responseCode: "5005200", responseMessage: "Internal server error"});
+      }
+    });
+
+// DEBUG ONLY: pretend the player paid, without any money. It refuses to run
+// anywhere but the local emulator, so a deployed backend cannot be tricked.
 exports.markPaid = onRequest(
     {maxInstances: 2},
     async (request, response) => {
@@ -265,7 +393,6 @@ exports.markPaid = onRequest(
           return;
         }
 
-        // Error Check 1#: Valid request?
         if (typeof(orderId) !== "string" || orderId === "") {
           response.status(400).json({
             error: "REQUEST ERROR: INVALID ORDER ID FORMAT",
@@ -273,56 +400,15 @@ exports.markPaid = onRequest(
           return;
         }
 
-        // A transaction checks the order and marks it paid together, and
-        // counts the payment in the same step, so it is counted only once.
-        const orderRef = db.collection("orders").doc(orderId);
-        const error = await db.runTransaction(async (transaction) => {
-          const snap = await transaction.get(orderRef);
-
-          // Error Check 2#: Does order exist?
-          if (!snap.exists) {
-            return {
-              code: 404,
-              message: "REQUEST ERROR: ORDER ID DOES NOT EXISTS",
-            };
-          }
-
-          // Error Check 3#: Did the time to pay run out?
-          if (expireIfOverdue(transaction, orderRef, snap.data())) {
-            return {
-              code: 409,
-              message: "STATUS ERROR: ORDER EXPIRED",
-            };
-          }
-
-          // Error Check 4#: Is status not pending?
-          if (snap.data().status !== STATUS.PEND) {
-            return {
-              code: 409,
-              message: "STATUS ERROR: ORDER MUST BE PENDING",
-            };
-          }
-
-          // If all errors pass, then we set the payment to paid
-          transaction.update(orderRef, {status: STATUS.PAID});
-          recordPayment(transaction, snap.data());
-          return null;
-        });
-
-        if (error) {
+        const error = await markOrderPaid(orderId);
+        if (error && error.code !== 200) {
           response.status(error.code).json({error: error.message});
           return;
         }
-
-        response.json({
-          order_id: orderId,
-          status: STATUS.PAID,
-        });
+        response.json({order_id: orderId, status: STATUS.PAID});
       } catch (error) {
         console.error(error);
-        response.status(500).json({
-          error: "INTERNAL SERVER ERROR",
-        });
+        response.status(500).json({error: "INTERNAL SERVER ERROR"});
       }
     },
 );

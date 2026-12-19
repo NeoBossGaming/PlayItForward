@@ -60,6 +60,7 @@ func create_order(payer_name: String, amount: int, runs: int) -> Dictionary:
 		return reply
 	var data: Dictionary = reply["data"]
 	return ok({"order_id": String(data.get("order_id", "")), "qr": String(data.get("qr", "")),
+			"qr_image": String(data.get("qr_image", "")),
 			"expires_at": _deadline(data), "seconds_left": int(data.get("seconds_left", 0)),
 			"runs": int(data.get("runs", runs)), "amount": int(data.get("amount", amount)),
 			"payer_name": String(data.get("payer_name", ""))})
