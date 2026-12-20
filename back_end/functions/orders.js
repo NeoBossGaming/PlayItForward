@@ -333,9 +333,28 @@ exports.midtransNotify = onRequest(
           response.status(405).send("METHOD NOT ALLOWED");
           return;
         }
-        const body = request.body || {};
-        if (!midtrans.verifyNotification(body,
-            midtrans.getConfig().serverKey)) {
+        const rawBody = request.rawBody ? request.rawBody.toString("utf8") : "";
+        let body = request.body;
+        if (!body || typeof(body) !== "object" || !body.signature_key) {
+          try {
+            body = JSON.parse(rawBody);
+          } catch (error) {
+            body = {};
+          }
+        }
+        const check = midtrans.checkNotification(
+            body, midtrans.getConfig().serverKey, rawBody);
+        if (!check.valid) {
+          // Never log the key or the full signature; the rest helps debugging
+          console.warn("midtransNotify rejected:", check.reason, {
+            contentType: request.get("content-type"),
+            fields: Object.keys(body),
+            order_id: body.order_id,
+            status_code: body.status_code,
+            gross_amount: body.gross_amount,
+            transaction_status: body.transaction_status,
+            signature_length: String(body.signature_key || "").length,
+          });
           response.status(401).send("UNAUTHORIZED");
           return;
         }

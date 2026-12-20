@@ -17,7 +17,9 @@ const STATUS_PAID = "settlement";
 const getConfig = () => {
   const env = process.env;
   return {
-    serverKey: env.MIDTRANS_SERVER_KEY || "",
+    // Trim spaces and stray quotes: a pasted key often carries them
+    serverKey: (env.MIDTRANS_SERVER_KEY || "").trim()
+        .replace(/^["']|["']$/g, ""),
     baseUrl: env.MIDTRANS_BASE_URL || (env.MIDTRANS_IS_PRODUCTION === "true" ?
       PRODUCTION_URL : SANDBOX_URL),
   };
@@ -27,21 +29,44 @@ const isConfigured = () => Boolean(getConfig().serverKey);
 
 // Midtrans signs a notification as SHA512(order_id + status_code +
 // gross_amount + server_key), all as the strings Midtrans sent.
-const notificationSignature = (body, serverKey) => crypto
+const notificationSignature = (body, serverKey, grossAmount) => crypto
     .createHash("sha512")
-    .update(`${body.order_id}${body.status_code}${body.gross_amount}` +
+    .update(`${body.order_id}${body.status_code}` +
+        `${grossAmount === undefined ? body.gross_amount : grossAmount}` +
         serverKey)
     .digest("hex");
 
-const verifyNotification = (body, serverKey) => {
-  if (!serverKey || !body || typeof(body.signature_key) !== "string") {
-    return false;
-  }
-  const expected = Buffer.from(notificationSignature(body, serverKey));
-  const given = Buffer.from(body.signature_key);
-  return expected.length === given.length &&
-    crypto.timingSafeEqual(expected, given);
+// gross_amount exactly as written in the raw JSON ("15000.00"), because
+// parsing it as a number would lose the ".00" the signature was made with.
+const rawGrossAmount = (rawBody) => {
+  const match = /"gross_amount"\s*:\s*"?([^",}\s]+)"?/.exec(rawBody || "");
+  return match ? match[1] : undefined;
 };
+
+// Check a notification. Returns {valid, reason}; `reason` says why not, with
+// no secrets in it, so it is safe to log.
+const checkNotification = (body, serverKey, rawBody) => {
+  if (!serverKey) return {valid: false, reason: "no server key configured"};
+  if (!body || typeof(body.signature_key) !== "string") {
+    return {valid: false, reason: "no signature_key in the body"};
+  }
+  const given = Buffer.from(body.signature_key);
+  const candidates = [rawGrossAmount(rawBody), body.gross_amount,
+    Number(body.gross_amount).toFixed(2), String(Number(body.gross_amount))]
+      .filter((v) => v !== undefined && v !== "NaN");
+  for (const gross of new Set(candidates.map(String))) {
+    const expected = Buffer.from(notificationSignature(body, serverKey, gross));
+    if (expected.length === given.length &&
+        crypto.timingSafeEqual(expected, given)) {
+      return {valid: true, reason: ""};
+    }
+  }
+  return {valid: false, reason: "signature does not match (wrong server " +
+      "key, or order_id/status_code/gross_amount differ from what was signed)"};
+};
+
+const verifyNotification = (body, serverKey, rawBody) =>
+  checkNotification(body, serverKey, rawBody).valid;
 
 const basicAuth = (serverKey) =>
   "Basic " + Buffer.from(`${serverKey}:`).toString("base64");
@@ -111,5 +136,5 @@ const generateQris = async ({orderId, amount, expirySeconds}) => {
 
 module.exports = {
   STATUS_PAID, getConfig, isConfigured, notificationSignature,
-  verifyNotification, generateQris,
+  checkNotification, verifyNotification, generateQris,
 };

@@ -34,3 +34,26 @@ test("tampered, unsigned or wrongly keyed notifications are rejected", () => {
   assert.equal(midtrans.verifyNotification(body, ""), false);
   assert.equal(midtrans.verifyNotification(null, KEY), false);
 });
+
+test("the signed gross_amount is read as written, not as a number", () => {
+  const body = signed({});
+  // 15000.00 parsed as a JSON number would read 15000 and break the signature
+  const raw = JSON.stringify(body);
+  const numeric = {...body, gross_amount: 15000};
+  assert.equal(midtrans.verifyNotification(numeric, KEY, raw), true);
+  assert.equal(midtrans.verifyNotification(numeric, KEY, ""), true);
+});
+
+test("the reason a notification was rejected is reported", () => {
+  assert.match(midtrans.checkNotification({}, KEY, "").reason, /signature_key/);
+  assert.match(midtrans.checkNotification(signed({}), "", "").reason,
+      /server key/);
+  assert.match(midtrans.checkNotification(
+      {...signed({}), order_id: "other"}, KEY, "").reason, /does not match/);
+});
+
+test("a pasted key with spaces or quotes is cleaned", () => {
+  process.env.MIDTRANS_SERVER_KEY = " \"SB-Mid-server-x\" ";
+  assert.equal(midtrans.getConfig().serverKey, "SB-Mid-server-x");
+  delete process.env.MIDTRANS_SERVER_KEY;
+});
