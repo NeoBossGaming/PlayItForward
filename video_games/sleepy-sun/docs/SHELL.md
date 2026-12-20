@@ -86,6 +86,11 @@ HTTP client can return either until the two are brought into line.
 `-- --api=http` or `-- --api=mock`, then `mode` in `user://api.cfg`, then a
 default of mock in a debug build (editor, tests) and http in an export.
 
+To try the deployed backend from the editor or a debug build without a file:
+`-- --api=http --api-url=https://us-central1-playitforward-e61ce.cloudfunctions.net`
+(the F9 debug key cannot pay there: `markPaid` only exists for the emulator, so
+pay the real sandbox QR with the Midtrans simulator).
+
 `user://api.cfg` (all keys optional; the defaults point at the Firebase
 emulator on this machine):
 

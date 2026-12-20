@@ -14,6 +14,9 @@ extends RefCounted
 ##     [urls]                        ; optional, one entry per function
 ##     createOrder = "https://createorder-xyz-uc.a.run.app"
 ##
+## A launch argument `-- --api-url=https://...` overrides base_url, so a
+## deployed backend can be tried without writing the file.
+##
 ## Deployed Cloud Functions (2nd gen) each get their own address, so [urls]
 ## wins over base_url for the functions it names.
 ##
@@ -52,6 +55,8 @@ static func load_config(path: String = PATH, args: PackedStringArray = OS.get_cm
 	for arg in args:
 		if arg.begins_with("--api="):
 			config.mode = arg.trim_prefix("--api=")
+		elif arg.begins_with("--api-url="):
+			config.base_url = arg.trim_prefix("--api-url=")
 	return config
 
 
