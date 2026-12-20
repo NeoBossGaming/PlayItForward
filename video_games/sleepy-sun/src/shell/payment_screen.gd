@@ -138,6 +138,7 @@ func _create_order() -> void:
 		Journal.set_order(String(data["order_id"]), int(ctx.get("runs", 1)))
 		finish(CabinetFlow.DONE, {"order_id": data["order_id"], "qr": data["qr"],
 				"qr_image": data.get("qr_image", ""),
+				"qr_url": data.get("qr_url", ""),
 				"expires_at": data.get("expires_at", 0.0),
 				"runs_left": int(ctx.get("runs", 1)), "message": ""})
 	elif reply["code"] == "NAME_NOT_ALLOWED":
@@ -260,6 +261,9 @@ func _build_awaiting() -> void:
 	qr.position = Vector2(44, 56)
 	qr.size = Vector2(132, 132)
 	qr.payload = String(ctx.get("qr", ""))
+	if OS.is_debug_build() and not String(ctx.get("qr_url", "")).is_empty():
+		# For the Midtrans sandbox simulator: paste this link into it.
+		print("QR URL (paste into the Midtrans simulator): ", ctx["qr_url"])
 	var real_qr := qr.set_image_base64(String(ctx.get("qr_image", "")))
 	add_child(qr)
 	var note := _place(_label(&"Small", Color(1, 0.7, 0.5)), 196.0, 0.0, 260.0,

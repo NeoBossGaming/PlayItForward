@@ -109,7 +109,8 @@ exports.createOrder = onRequest(
       // work; a deployed backend refuses instead of selling a fake QR.
       const expiresAt = Timestamp.fromMillis(
           Date.now() + PAYMENT_WINDOW_SECONDS * 1000);
-      let qr = {qrContent: "QR_CODE_PLACEHOLDER", qrImage: "", referenceNo: ""};
+      let qr = {qrContent: "QR_CODE_PLACEHOLDER", qrImage: "", qrUrl: "",
+        referenceNo: ""};
       const inEmulator = process.env.FUNCTIONS_EMULATOR === "true";
       // The emulator uses the placeholder unless asked to talk to Midtrans, so
       // a server key in .env does not break the tests.
@@ -135,6 +136,7 @@ exports.createOrder = onRequest(
       // Add order to firestore
       await db.collection("orders").doc(orderId).set({
         midtrans_reference_no: qr.referenceNo,
+        qr_url: qr.qrUrl,
         machine_id: machineId,
         amount: payAmount,
         payer_name: cleanName(payerName),
@@ -154,6 +156,7 @@ exports.createOrder = onRequest(
         runs: runs,
         qr: qr.qrContent,
         qr_image: qr.qrImage,
+        qr_url: qr.qrUrl,
         status: STATUS.PEND,
         seconds_left: PAYMENT_WINDOW_SECONDS,
       });
