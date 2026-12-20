@@ -27,6 +27,11 @@ var client: ApiClient = null: set = set_client
 
 var _monitor: Timer = null
 var _pinging: bool = false
+
+## The last shared total this cabinet knew (from the backend, plus payments it
+## has seen since), or -1 before the first answer. Lets a screen count up from
+## the right number without another request.
+var known_shared_total: int = -1
 var _read_cache: Dictionary = {}  # key -> {"at": msec, "reply": Dictionary}
 
 
@@ -103,7 +108,24 @@ func get_leaderboard(game_id: StringName, period: String) -> Dictionary:
 
 
 func get_shared_total() -> Dictionary:
-	return await _cached("total", func() -> Dictionary: return await client.get_shared_total())
+	var reply: Dictionary = await _cached("total",
+			func() -> Dictionary: return await client.get_shared_total())
+	var total := ShellUi.shared_total(reply)
+	if total >= 0:
+		known_shared_total = total  # the backend's number wins over our estimate
+	return reply
+
+
+## A payment was just confirmed: raise the known total at once (80% of it) and
+## forget the remembered totals, so the next refresh asks the backend, which
+## corrects the estimate if needed. Returns the part that was added.
+func note_payment(amount: int) -> int:
+	var part := Pricing.shared_part(amount)
+	if known_shared_total >= 0:
+		known_shared_total += part
+	_read_cache.erase("total")
+	_read_cache.erase("payers")
+	return part
 
 
 func get_top_payers() -> Dictionary:

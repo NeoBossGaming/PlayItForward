@@ -37,6 +37,7 @@ const SCREENS := {
 	CabinetFlow.State.TOP_PAYERS: "res://src/shell/screens/top_payers_screen.gd",
 	State.CREATING_ORDER: "res://src/shell/payment_screen.gd",
 	State.AWAITING_PAYMENT: "res://src/shell/payment_screen.gd",
+	State.PAID: "res://src/shell/paid_screen.gd",
 	State.PICK_GAME: "res://src/shell/pick_game_screen.gd",
 	State.SUBMITTING: "res://src/shell/submit_screen.gd",
 	State.RESULTS: "res://src/shell/results_screen.gd",

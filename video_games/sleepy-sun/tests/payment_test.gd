@@ -18,6 +18,7 @@ func _ready() -> void:
 	Journal.reload()
 	await _test_the_qr_placeholder()
 	await _test_time_format()
+	await _test_the_shared_counter()
 	await _test_creating_the_order()
 	await _test_a_refused_name_and_a_failed_order()
 	await _test_paid()
@@ -35,6 +36,22 @@ func _ready() -> void:
 
 
 # --- pieces ------------------------------------------------------------------
+
+func _test_the_shared_counter() -> void:
+	_check(Pricing.shared_part(15000) == 12000 and Pricing.shared_part(35000) == 28000,
+			"80% of a payment is shared")
+	_check(Pricing.shared_part(15001) == 12000, "the share rounds down to whole rupiah")
+	var before: int = Api.known_shared_total
+	Api.known_shared_total = 100000
+	var part: int = Api.note_payment(25000)
+	_check(part == 20000 and Api.known_shared_total == 120000,
+			"a confirmed payment raises the known total at once")
+	Api.known_shared_total = -1
+	Api.note_payment(25000)
+	_check(Api.known_shared_total == -1, "an unknown total stays unknown")
+	Api.known_shared_total = before
+	print("  shared      a payment raises the counter by 80%")
+
 
 func _test_the_qr_placeholder() -> void:
 	var a := QrView.create()
