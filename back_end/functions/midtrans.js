@@ -62,12 +62,16 @@ const post = async (config, path, payload) => {
 
 // The QR picture as base64, or "" if it cannot be fetched (the cabinet then
 // shows its placeholder; the QR string is still returned).
-const fetchQrImage = async (data) => {
+const qrImageUrl = (data) => {
   const action = (data.actions || [])
       .find((a) => a.name === "generate-qr-code");
-  if (!action || !action.url) return "";
+  return action && action.url ? action.url : "";
+};
+
+const fetchQrImage = async (url) => {
+  if (!url) return "";
   try {
-    const res = await fetch(action.url);
+    const res = await fetch(url);
     if (!res.ok) return "";
     return Buffer.from(await res.arrayBuffer()).toString("base64");
   } catch (error) {
@@ -99,7 +103,8 @@ const generateQris = async ({orderId, amount, expirySeconds}) => {
   }
   return {
     qrContent: data.qr_string,
-    qrImage: await fetchQrImage(data),
+    qrUrl: qrImageUrl(data),
+    qrImage: await fetchQrImage(qrImageUrl(data)),
     referenceNo: data.transaction_id || "",
   };
 };
