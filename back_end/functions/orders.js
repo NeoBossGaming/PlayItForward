@@ -344,31 +344,47 @@ exports.midtransNotify = onRequest(
         }
         const check = midtrans.checkNotification(
             body, midtrans.getConfig().serverKey, rawBody);
+        const orderId = body.order_id;
+        let paidAmount = Number(body.gross_amount);
+        const claimsPaid = body.transaction_status === midtrans.STATUS_PAID;
         if (!check.valid) {
           // Never log the key or the full signature; the rest helps debugging
-          console.warn("midtransNotify rejected:", check.reason, {
+          console.warn("midtransNotify signature mismatch:", check.reason, {
             contentType: request.get("content-type"),
             fields: Object.keys(body),
-            order_id: body.order_id,
+            order_id: orderId,
             status_code: body.status_code,
             gross_amount: body.gross_amount,
             transaction_status: body.transaction_status,
             signature_length: String(body.signature_key || "").length,
+            key: midtrans.keyFingerprint(),
           });
-          response.status(401).send("UNAUTHORIZED");
-          return;
+          if (!claimsPaid || typeof(orderId) !== "string" || orderId === "") {
+            // Nothing to act on, and nothing to retry: acknowledge it.
+            response.send("OK");
+            return;
+          }
+          // Do not take the notification's word for a payment. Ask Midtrans
+          // directly (with our own key) and believe only that answer.
+          const status = await midtrans.fetchStatus(orderId);
+          if (!status || status.order_id !== orderId ||
+              String(status.status_code) !== "200" ||
+              status.transaction_status !== midtrans.STATUS_PAID) {
+            console.warn("midtransNotify: Midtrans does not confirm", orderId,
+                status && status.transaction_status);
+            response.status(401).send("UNAUTHORIZED");
+            return;
+          }
+          paidAmount = Number(status.gross_amount);
         }
 
-        const orderId = body.order_id;
         // Only a settled payment changes anything. Pending, expired and
         // other notifications are acknowledged and ignored.
-        if (typeof(orderId) !== "string" || orderId === "" ||
-            body.transaction_status !== midtrans.STATUS_PAID) {
+        if (typeof(orderId) !== "string" || orderId === "" || !claimsPaid) {
           response.send("OK");
           return;
         }
 
-        const paidAmount = Number(body.gross_amount);
         const error = await markOrderPaid(orderId, (order) =>
           paidAmount === order.amount ? null : "AMOUNT DOES NOT MATCH ORDER");
         if (error && error.code !== 200) {

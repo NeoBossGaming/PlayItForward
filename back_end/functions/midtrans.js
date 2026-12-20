@@ -85,6 +85,38 @@ const post = async (config, path, payload) => {
   return {httpStatus: res.status, data};
 };
 
+// Ask Midtrans itself what happened to an order (GET /v2/{order_id}/status,
+// authenticated with our server key). Midtrans recommends this as the way to
+// confirm a notification: the answer comes from Midtrans over our own
+// connection, so nobody else can fake it. Returns the parsed reply or null.
+const fetchStatus = async (orderId) => {
+  const config = getConfig();
+  try {
+    const res = await fetch(
+        `${config.baseUrl}/v2/${encodeURIComponent(orderId)}/status`, {
+          headers: {
+            "Accept": "application/json",
+            "Authorization": basicAuth(config.serverKey),
+          },
+        });
+    return await res.json();
+  } catch (error) {
+    console.error("Midtrans status check failed", error);
+    return null;
+  }
+};
+
+// A short fingerprint of the server key, for comparing the deployed key with
+// the one in the dashboard without revealing it.
+const keyFingerprint = () => {
+  const key = getConfig().serverKey;
+  return {
+    length: key.length,
+    sha256_prefix: crypto.createHash("sha256").update(key).digest("hex")
+        .slice(0, 8),
+  };
+};
+
 // The QR picture as base64, or "" if it cannot be fetched (the cabinet then
 // shows its placeholder; the QR string is still returned).
 const qrImageUrl = (data) => {
@@ -136,5 +168,6 @@ const generateQris = async ({orderId, amount, expirySeconds}) => {
 
 module.exports = {
   STATUS_PAID, getConfig, isConfigured, notificationSignature,
-  checkNotification, verifyNotification, generateQris,
+  checkNotification, verifyNotification, generateQris, fetchStatus,
+  keyFingerprint,
 };
