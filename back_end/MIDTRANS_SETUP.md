@@ -30,5 +30,5 @@ MIDTRANS_IS_PRODUCTION=false
    `midtransNotify` URL.
 2. Midtrans Dashboard (Sandbox) > Settings > Configuration > **Payment
    Notification URL**: paste it, Save.
-3. Create an order, then open `https://simulator.sandbox.midtrans.com/qris/index`,
+3. Create an order, then open `https://simulator.sandbox.midtrans.com/v2/qris/index` (accounts made before 4 Nov 2024 use `/qris/index`),
    paste the QR URL or scan the image, and pay. The order turns `paid`.
