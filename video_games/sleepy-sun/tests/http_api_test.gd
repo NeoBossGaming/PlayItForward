@@ -107,6 +107,10 @@ func _test_config() -> void:
 	_check(loaded.url_for("checkOrder") == "https://example.test/fn/checkOrder",
 			"a trailing slash in base_url is not doubled")
 	_check(loaded.url_for("markPaid") == "https://elsewhere.test/mark", "per-function url wins")
+	var pointed := ApiConfig.load_config("user://does_not_exist.cfg",
+			PackedStringArray(["--api=http", "--api-url=https://example.test/fns"]))
+	_check(pointed.base_url == "https://example.test/fns" and pointed.mode == "http",
+			"--api-url sets the backend address")
 	var forced := ApiConfig.load_config(path, PackedStringArray(["--api=mock"]))
 	_check(forced.resolved_mode() == "mock", "the launch argument beats the file")
 	DirAccess.remove_absolute(path)
