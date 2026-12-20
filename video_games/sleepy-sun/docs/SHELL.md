@@ -128,7 +128,7 @@ reply the first try may have worked, so the failure is handed to the screen,
 which decides. `ping` is one attempt with a 4 s timeout.
 
 Online monitor: with the real backend, `Api` pings (`getSharedTotal`) every
-20 s and emits `online_changed` when the answer flips.
+120 s and emits `online_changed` when the answer flips.
 
 `Journal` (autoload, `user://journal.json`, written atomically) keeps what
 must survive a reboot:

@@ -23,7 +23,7 @@ extends Screen
 const State := CabinetFlow.State
 
 ## Seconds between check_order calls; a network error doubles it up to the cap.
-const POLL_SECONDS := 2.0
+const POLL_SECONDS := 3.0
 const POLL_MAX_SECONDS := 8.0
 ## MORE TIME is offered when this many seconds (or fewer) remain.
 const MORE_TIME_WINDOW := 20.0

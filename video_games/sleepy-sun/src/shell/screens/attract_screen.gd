@@ -19,7 +19,7 @@ const VIDEO_PATH := "res://assets/game/attract/demo.ogv"
 const LINE_SECONDS := 3.5
 const FADE_SECONDS := 0.45
 ## How often the shared total is asked for again while the screen is up.
-const TOTAL_REFRESH_SECONDS := 60.0
+const TOTAL_REFRESH_SECONDS := 300.0
 
 var _video: VideoStreamPlayer = null
 var _line: Label = null
