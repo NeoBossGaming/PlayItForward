@@ -41,7 +41,7 @@ const IDLE := {
 	# The payment window. EXTEND (thread 5) adds to it; input does not reset it.
 	State.AWAITING_PAYMENT: {"seconds": 120.0, "resets": false},
 	# "Payment received" holds for a beat, then moves on by itself.
-	State.PAID: {"seconds": 1.5, "resets": false},
+	State.PAID: {"seconds": 3.0, "resets": false},
 	# The player has paid, so running out of time picks RANDOM for them.
 	State.PICK_GAME: {"seconds": 15.0, "resets": true},
 	State.RESULTS: {"seconds": 30.0, "resets": true},

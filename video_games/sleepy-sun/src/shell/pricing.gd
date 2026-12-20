@@ -57,3 +57,9 @@ static func format_rupiah(amount: int) -> String:
 			out += "."
 		out += digits[i]
 	return "Rp %s%s" % ["-" if amount < 0 else "", out]
+
+
+## The part of a payment that goes out to people: 80%, whole rupiah, rounded
+## down -- the same sum the backend uses for the shared total.
+static func shared_part(amount: int) -> int:
+	return amount * 80 / 100
