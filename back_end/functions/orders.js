@@ -110,20 +110,24 @@ exports.createOrder = onRequest(
       const expiresAt = Timestamp.fromMillis(
           Date.now() + PAYMENT_WINDOW_SECONDS * 1000);
       let qr = {qrContent: "QR_CODE_PLACEHOLDER", qrImage: "", referenceNo: ""};
-      if (midtrans.isConfigured()) {
+      const inEmulator = process.env.FUNCTIONS_EMULATOR === "true";
+      // The emulator uses the placeholder unless asked to talk to Midtrans, so
+      // a server key in .env does not break the tests.
+      if (midtrans.isConfigured() && (!inEmulator ||
+          process.env.MIDTRANS_USE_IN_EMULATOR === "true")) {
         try {
           // The QR stays valid for the longest the order can be extended to
           // (our own expires_at decides when the order is really over).
-          const longest = Date.now() + (PAYMENT_WINDOW_SECONDS +
-              EXTEND_SECONDS * MAX_EXTENSIONS) * 1000;
           qr = await midtrans.generateQris({
-            orderId, amount: payAmount, validUntil: new Date(longest)});
+            orderId, amount: payAmount,
+            expirySeconds: PAYMENT_WINDOW_SECONDS +
+                EXTEND_SECONDS * MAX_EXTENSIONS});
         } catch (error) {
           console.error(error);
           response.status(502).json({error: "PAYMENT PROVIDER ERROR"});
           return;
         }
-      } else if (process.env.FUNCTIONS_EMULATOR !== "true") {
+      } else if (!inEmulator) {
         response.status(503).json({error: "PAYMENT NOT CONFIGURED"});
         return;
       }
@@ -315,65 +319,49 @@ const markOrderPaid = (orderId, checkOrder = () => null) => {
   });
 };
 
-// Midtrans tells us a QRIS payment finished. Anyone can call a public URL, so
-// the signature (made with Midtrans's private key) is checked first; nothing is
+// Midtrans tells us a QRIS payment changed. Anyone can call a public URL, so
+// the signature_key (made with our server key) is checked first; nothing is
 // believed before that. Midtrans retries on anything but HTTP 200.
-const NOTIFY_OK = {
-  responseCode: "2005200",
-  responseMessage: "Request has been processed successfully",
-};
 exports.midtransNotify = onRequest(
     {maxInstances: 5},
     async (request, response) => {
       try {
         if (request.method !== "POST") {
-          response.status(405).json({error: "METHOD NOT ALLOWED"});
+          response.status(405).send("METHOD NOT ALLOWED");
           return;
         }
-        const config = midtrans.getConfig();
-        const rawBody = request.rawBody ? request.rawBody.toString("utf8") : "";
-        const valid = midtrans.verifyNotification(rawBody,
-            request.get("X-TIMESTAMP"), request.get("X-SIGNATURE"),
-            config.midtransPublicKey);
-        if (!valid) {
-          response.status(401).json({
-            responseCode: "4015200",
-            responseMessage: "Unauthorized. Signature"});
+        const body = request.body || {};
+        if (!midtrans.verifyNotification(body,
+            midtrans.getConfig().serverKey)) {
+          response.status(401).send("UNAUTHORIZED");
           return;
         }
 
-        const body = JSON.parse(rawBody);
-        const orderId = body.originalPartnerReferenceNo;
-        if (typeof(orderId) !== "string" || orderId === "") {
-          response.status(400).json({
-            responseCode: "4005201", responseMessage: "Invalid field format"});
-          return;
-        }
-        // Only a paid status changes anything. Pending, failed, expired and
-        // refunded notifications are acknowledged and ignored.
-        if (body.latestTransactionStatus !== midtrans.NOTIFY_PAID) {
-          response.json(NOTIFY_OK);
+        const orderId = body.order_id;
+        // Only a settled payment changes anything. Pending, expired and
+        // other notifications are acknowledged and ignored.
+        if (typeof(orderId) !== "string" || orderId === "" ||
+            body.transaction_status !== midtrans.STATUS_PAID) {
+          response.send("OK");
           return;
         }
 
-        const paidAmount = Number(body.amount && body.amount.value);
+        const paidAmount = Number(body.gross_amount);
         const error = await markOrderPaid(orderId, (order) =>
           paidAmount === order.amount ? null : "AMOUNT DOES NOT MATCH ORDER");
         if (error && error.code !== 200) {
-          // 404/400 mean this payment is not one of our open orders. Log it
-          // for a human (money may have moved) and stop Midtrans retrying
-          // only when retrying cannot help.
+          // This payment is not an open order of ours. Log it for a human
+          // (money may have moved); retrying cannot help, so answer OK.
           console.error("midtransNotify not applied", orderId, error);
           if (error.code === 409) {
             await db.collection("orders").doc(orderId).update({
               late_payment: true}).catch(() => null);
           }
         }
-        response.json(NOTIFY_OK);
+        response.send("OK");
       } catch (error) {
         console.error(error);
-        response.status(500).json({
-          responseCode: "5005200", responseMessage: "Internal server error"});
+        response.status(500).send("INTERNAL SERVER ERROR");
       }
     });
 

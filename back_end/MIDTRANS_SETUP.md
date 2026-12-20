@@ -1,32 +1,34 @@
-# Midtrans BI-SNAP (QRIS) setup
+# Midtrans setup (Core API, QRIS via GoPay)
 
-The backend uses the **BI-SNAP Core API** (not the older server-key Core API),
-so the old `MIDTRANS_SERVER_KEY` is **not used**. BI-SNAP needs the values below.
-Put them in `back_end/functions/.env` (git-ignored, never commit):
+The backend charges QRIS with the Midtrans **Core API** and the **server key**.
+(BI-SNAP was tried first, but a sandbox account must be enabled by Midtrans to
+generate BI-SNAP credentials; it may be revisited later.)
+
+Put this in `back_end/functions/.env` (git-ignored, never commit it):
 
 ```
+MIDTRANS_SERVER_KEY=SB-Mid-server-...
 MIDTRANS_IS_PRODUCTION=false
-MIDTRANS_CLIENT_ID=...          # from Midtrans credential exchange
-MIDTRANS_CLIENT_SECRET=...      # same
-MIDTRANS_PARTNER_ID=...         # optional, defaults to the client id
-MIDTRANS_CHANNEL_ID=...         # 5 digits, from Midtrans
-MIDTRANS_MERCHANT_ID=...        # optional, your MID
-MIDTRANS_PRIVATE_KEY_PATH=/ABSOLUTE/path/to/PlayItForward/back_end/keys/our_private.pem  # or MIDTRANS_PRIVATE_KEY="-----BEGIN...\n..."
-MIDTRANS_PUBLIC_KEY_PATH=/ABSOLUTE/path/to/PlayItForward/back_end/keys/midtrans_public.pem # or MIDTRANS_PUBLIC_KEY
+# Only to make the local emulator call the real sandbox (default: placeholder QR)
+# MIDTRANS_USE_IN_EMULATOR=true
 ```
 
-1. Make a `back_end/keys/` folder (git-ignored) and keep every key file there. Make our key pair: `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out our_private.pem`
-   then `openssl rsa -in our_private.pem -pubout -out our_public.pem`.
-2. Dashboard (Sandbox) > Settings > Access Keys > Payment BI SNAP > Start generate
-   credential: paste `our_public.pem`. Midtrans gives the client id, client
-   secret, partner id and channel id, and **Midtrans's public key**.
-   (If the BI SNAP menu is missing, ask support@midtrans.com to enable it.)
-3. Deploy, then set Dashboard > Settings > Payments > BI Snap Notification URL
-   to the `midtransNotify` function URL. Midtrans calls
-   `<URL>/v1.0/qr/qr-mpm-notify`; the function accepts any sub-path.
-   Midtrans may require its IP ranges to be allowed.
-4. Test: create an order, open `https://simulator.sandbox.midtrans.com/openapi/qris/index`,
-   paste the `qr_image`/QR URL, scan, pay. The order turns `paid`.
+## How it works
+- `createOrder` calls `POST /v2/charge` (`payment_type: qris`, acquirer gopay),
+  with our order id as Midtrans's `order_id`, and returns `qr` (the QRIS string)
+  and `qr_image` (base64 PNG fetched from Midtrans).
+- Midtrans calls `midtransNotify` when the status changes. The function checks
+  `signature_key` (SHA-512 of order_id + status_code + gross_amount + server
+  key), that the status is `settlement` and that the amount matches, then marks
+  the order paid and records the payment in one transaction.
+- The emulator uses a placeholder QR and `markPaid` unless
+  `MIDTRANS_USE_IN_EMULATOR=true`. A deployed backend with no server key answers
+  `503 PAYMENT NOT CONFIGURED`.
 
-Without these values the emulator still works (placeholder QR + `markPaid`);
-a deployed backend answers `503 PAYMENT NOT CONFIGURED`.
+## Steps
+1. Deploy the functions (`firebase deploy --only functions`) and copy the
+   `midtransNotify` URL.
+2. Midtrans Dashboard (Sandbox) > Settings > Configuration > **Payment
+   Notification URL**: paste it, Save.
+3. Create an order, then open `https://simulator.sandbox.midtrans.com/qris/index`,
+   paste the QR URL or scan the image, and pay. The order turns `paid`.

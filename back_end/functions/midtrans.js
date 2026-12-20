@@ -1,181 +1,110 @@
-// Midtrans BI-SNAP Core API (QRIS). Docs: https://docs.midtrans.com
+// Midtrans Core API (QRIS via GoPay). Docs: https://docs.midtrans.com
 //
 // Two directions:
-//  - out: we ask Midtrans for a QRIS code (access token, then generate QR)
-//  - in:  Midtrans tells us the QR was paid (a signed notification, which we
-//         verify with Midtrans's public key before believing it)
+//  - out: we ask Midtrans to charge a QRIS code (POST /v2/charge)
+//  - in:  Midtrans tells us the QR was paid (an HTTP notification, which we
+//         verify with the server key before believing it)
 //
-// All credentials come from back_end/functions/.env (never committed). See
-// .env.example for the names.
+// The only secret is the server key, in back_end/functions/.env (never
+// committed). See back_end/MIDTRANS_SETUP.md.
 const crypto = require("node:crypto");
-const fs = require("node:fs");
 
-const SANDBOX_URL = "https://merchants.sbx.midtrans.com";
-const PRODUCTION_URL = "https://merchants.midtrans.com";
-const QR_GENERATE_PATH = "/v1.0/qr/qr-mpm-generate";
-const TOKEN_PATH = "/v1.0/access-token/b2b";
-// The path Midtrans signs when it notifies us (part of the signed string)
-const QR_NOTIFY_PATH = "/v1.0/qr/qr-mpm-notify";
-// Refresh the cached token this long before it really expires
-const TOKEN_MARGIN_SECONDS = 60;
-// Midtrans notification code meaning "paid"
-const NOTIFY_PAID = "00";
-
-// A PEM can be given inline (with \n written as backslash-n) or as a path.
-const readPem = (inline, path) => {
-  if (inline) return inline.replace(/\\n/g, "\n").trim();
-  if (path) return fs.readFileSync(path, "utf8").trim();
-  return "";
-};
+const SANDBOX_URL = "https://api.sandbox.midtrans.com";
+const PRODUCTION_URL = "https://api.midtrans.com";
+// Midtrans transaction_status meaning "money received" for QRIS
+const STATUS_PAID = "settlement";
 
 const getConfig = () => {
   const env = process.env;
-  const clientId = env.MIDTRANS_CLIENT_ID || "";
   return {
+    serverKey: env.MIDTRANS_SERVER_KEY || "",
     baseUrl: env.MIDTRANS_BASE_URL || (env.MIDTRANS_IS_PRODUCTION === "true" ?
       PRODUCTION_URL : SANDBOX_URL),
-    clientId,
-    clientSecret: env.MIDTRANS_CLIENT_SECRET || "",
-    partnerId: env.MIDTRANS_PARTNER_ID || clientId,
-    channelId: env.MIDTRANS_CHANNEL_ID || "",
-    merchantId: env.MIDTRANS_MERCHANT_ID || "",
-    // Our private key signs the access-token request
-    privateKey: readPem(
-        env.MIDTRANS_PRIVATE_KEY, env.MIDTRANS_PRIVATE_KEY_PATH),
-    // Midtrans's public key checks the notifications
-    midtransPublicKey: readPem(
-        env.MIDTRANS_PUBLIC_KEY, env.MIDTRANS_PUBLIC_KEY_PATH),
   };
 };
 
-// True when everything needed to ask for a QR is present
-const isConfigured = () => {
-  const c = getConfig();
-  return Boolean(c.clientId && c.clientSecret && c.channelId && c.privateKey);
-};
+const isConfigured = () => Boolean(getConfig().serverKey);
 
-// ISO-8601 in Jakarta time (UTC+7), e.g. 2026-12-19T23:05:30+07:00
-const isoJakarta = (date = new Date()) => {
-  const shifted = new Date(date.getTime() + 7 * 3600 * 1000);
-  return shifted.toISOString().replace(/\.\d+Z$/, "+07:00");
-};
+// Midtrans signs a notification as SHA512(order_id + status_code +
+// gross_amount + server_key), all as the strings Midtrans sent.
+const notificationSignature = (body, serverKey) => crypto
+    .createHash("sha512")
+    .update(`${body.order_id}${body.status_code}${body.gross_amount}` +
+        serverKey)
+    .digest("hex");
 
-const sha256Hex = (text) =>
-  crypto.createHash("sha256").update(text).digest("hex");
-
-// The body is hashed minified. We send exactly this string, so both sides
-// agree.
-const minify = (text) => JSON.stringify(JSON.parse(text));
-
-// Access-token request signature: SHA256withRSA over "clientId|timestamp"
-const signToken = (clientId, timestamp, privateKey) => crypto
-    .createSign("RSA-SHA256")
-    .update(`${clientId}|${timestamp}`)
-    .sign(privateKey, "base64");
-
-// Transaction signature: HMAC-SHA512 (key = client secret, output base64) over
-// "METHOD:path:accessToken:lowercase-hex-sha256(minified body):timestamp"
-const signTransaction = ({method, path, token, body, timestamp, secret}) => {
-  const stringToSign =
-    `${method}:${path}:${token}:${sha256Hex(body)}:${timestamp}`;
-  return crypto.createHmac("sha512", secret)
-      .update(stringToSign).digest("base64");
-};
-
-// What Midtrans signs on a notification. Same layout as above, but without the
-// access token, and signed with Midtrans's private key (RSA).
-const notificationStringToSign = (rawBody, timestamp) =>
-  `POST:${QR_NOTIFY_PATH}:${sha256Hex(minify(rawBody))}:${timestamp}`;
-
-const verifyNotification = (rawBody, timestamp, signature, publicKey) => {
-  if (!publicKey || !timestamp || !signature) return false;
-  try {
-    return crypto.createVerify("RSA-SHA256")
-        .update(notificationStringToSign(rawBody, timestamp))
-        .verify(publicKey, signature, "base64");
-  } catch (error) {
+const verifyNotification = (body, serverKey) => {
+  if (!serverKey || !body || typeof(body.signature_key) !== "string") {
     return false;
   }
+  const expected = Buffer.from(notificationSignature(body, serverKey));
+  const given = Buffer.from(body.signature_key);
+  return expected.length === given.length &&
+    crypto.timingSafeEqual(expected, given);
 };
 
-let cachedToken = null; // {token, expiresAt}
+const basicAuth = (serverKey) =>
+  "Basic " + Buffer.from(`${serverKey}:`).toString("base64");
 
-const getAccessToken = async (config) => {
-  if (cachedToken && cachedToken.expiresAt > Date.now()) {
-    return cachedToken.token;
-  }
-  const timestamp = isoJakarta();
-  const res = await fetch(config.baseUrl + TOKEN_PATH, {
+const post = async (config, path, payload) => {
+  const res = await fetch(config.baseUrl + path, {
     method: "POST",
     headers: {
+      "Accept": "application/json",
       "Content-Type": "application/json",
-      "X-TIMESTAMP": timestamp,
-      "X-CLIENT-KEY": config.clientId,
-      "X-SIGNATURE": signToken(config.clientId, timestamp, config.privateKey),
+      "Authorization": basicAuth(config.serverKey),
     },
-    body: JSON.stringify({grantType: "client_credentials"}),
+    body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.accessToken) {
-    throw new Error(`Midtrans token failed: ${res.status} ` +
-        `${data.responseCode} ${data.responseMessage}`);
-  }
-  const lifetime = Math.max(0, Number(data.expiresIn || 900) -
-      TOKEN_MARGIN_SECONDS);
-  cachedToken = {
-    token: data.accessToken,
-    expiresAt: Date.now() + lifetime * 1000,
-  };
-  return data.accessToken;
+  return {httpStatus: res.status, data};
 };
 
-// Ask Midtrans for a QRIS code. Returns {qrContent, qrUrl, qrImage,
-// referenceNo}. orderId doubles as partnerReferenceNo and X-EXTERNAL-ID
-// (a UUID: 36 characters, unique; Midtrans wants the two to be equal).
-const generateQris = async ({orderId, amount, validUntil}) => {
+// The QR picture as base64, or "" if it cannot be fetched (the cabinet then
+// shows its placeholder; the QR string is still returned).
+const fetchQrImage = async (data) => {
+  const action = (data.actions || [])
+      .find((a) => a.name === "generate-qr-code");
+  if (!action || !action.url) return "";
+  try {
+    const res = await fetch(action.url);
+    if (!res.ok) return "";
+    return Buffer.from(await res.arrayBuffer()).toString("base64");
+  } catch (error) {
+    console.error("QR image fetch failed", error);
+    return "";
+  }
+};
+
+// Charge a QRIS code. orderId is our order id (a UUID, 36 characters, within
+// Midtrans's 50). Returns {qrContent, qrImage, referenceNo}.
+const generateQris = async ({orderId, amount, expirySeconds}) => {
   const config = getConfig();
-  const token = await getAccessToken(config);
-  const timestamp = isoJakarta();
   const payload = {
-    partnerReferenceNo: orderId,
-    amount: {value: `${amount}.00`, currency: "IDR"},
-    validityPeriod: isoJakarta(validUntil),
-    additionalInfo: {acquirer: "GOPAY"},
+    payment_type: "qris",
+    transaction_details: {order_id: orderId, gross_amount: amount},
+    qris: {acquirer: "gopay"},
+    custom_expiry: {expiry_duration: expirySeconds, unit: "second"},
   };
-  if (config.merchantId) payload.merchantId = config.merchantId;
-  const body = JSON.stringify(payload);
-
-  const res = await fetch(config.baseUrl + QR_GENERATE_PATH, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${token}`,
-      "X-TIMESTAMP": timestamp,
-      "X-SIGNATURE": signTransaction({
-        method: "POST", path: QR_GENERATE_PATH, token, body, timestamp,
-        secret: config.clientSecret}),
-      "X-PARTNER-ID": config.partnerId,
-      "X-EXTERNAL-ID": orderId,
-      "CHANNEL-ID": config.channelId,
-    },
-    body,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !String(data.responseCode).startsWith("200") ||
-      !data.qrContent) {
-    throw new Error(`Midtrans QRIS failed: ${res.status} ` +
-        `${data.responseCode} ${data.responseMessage}`);
+  let reply = await post(config, "/v2/charge", payload);
+  if (reply.httpStatus >= 400 && reply.httpStatus < 500) {
+    // Do not lose a sale over the optional expiry: try once without it.
+    delete payload.custom_expiry;
+    reply = await post(config, "/v2/charge", payload);
+  }
+  const data = reply.data;
+  if (String(data.status_code) !== "201" || !data.qr_string) {
+    throw new Error(`Midtrans charge failed: ${reply.httpStatus} ` +
+        `${data.status_code} ${data.status_message}`);
   }
   return {
-    qrContent: data.qrContent,
-    qrUrl: data.qrUrl || "",
-    qrImage: data.qrImage || "",
-    referenceNo: data.referenceNo || "",
+    qrContent: data.qr_string,
+    qrImage: await fetchQrImage(data),
+    referenceNo: data.transaction_id || "",
   };
 };
 
 module.exports = {
-  NOTIFY_PAID, QR_NOTIFY_PATH, getConfig, isConfigured, isoJakarta,
-  signToken, signTransaction, notificationStringToSign, verifyNotification,
-  generateQris,
+  STATUS_PAID, getConfig, isConfigured, notificationSignature,
+  verifyNotification, generateQris,
 };

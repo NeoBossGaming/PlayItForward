@@ -58,7 +58,7 @@ An **adventure** is one Godot project that bundles several minigames
 | Part | Status |
 |---|---|
 | Order creation and status check (steps 1–4) | **Built** |
-| Real QRIS gateway behind the QR code and the payment confirmation (step 5) | **Built, untested against Midtrans sandbox** (Midtrans BI-SNAP Core API: `createOrder` asks for a real QRIS, `midtransNotify` confirms payment). Without credentials only the emulator works, with a placeholder QR and `markPaid`. Setup: `back_end/MIDTRANS_SETUP.md` |
+| Real QRIS gateway behind the QR code and the payment confirmation (step 5) | **Built, untested against Midtrans sandbox** (Midtrans Core API with the server key: `createOrder` charges a real QRIS, `midtransNotify` confirms payment). Without credentials only the emulator works, with a placeholder QR and `markPaid`. Setup: `back_end/MIDTRANS_SETUP.md` |
 | Payment client inside the Godot project | **Planned.** No game code calls the backend yet |
 | Marking an order `consumed` once its session has started | **Built** in `startSession` (the Godot client does not call it yet) |
 
@@ -181,7 +181,7 @@ order stays `paid` while runs are left and becomes `consumed` with the last one.
 | `extendOrder` | `order_id` | `order_id`, `status`, `seconds_left`, `extensions_left` | `400` invalid id, `404` not found, `409` not pending, expired, or extension limit reached |
 | `cancelOrder` | `order_id` | `order_id`, `status: "cancelled"` | `400` invalid id, `404` not found, `409` not pending or expired |
 | `markPaid` | `order_id` | `order_id`, `status: "paid"` | `403` outside the emulator, `400` invalid id, `404` not found, `409` order is not pending or has expired, `500` unexpected |
-| `midtransNotify` | Called by Midtrans, not the cabinet: a signed `POST` (`X-SIGNATURE`, `X-TIMESTAMP`) with `originalPartnerReferenceNo` (our order id), `latestTransactionStatus`, `amount` | `responseCode`, `responseMessage` | `401` bad signature, `400` no order id, `405` not POST, `500` unexpected |
+| `midtransNotify` | Called by Midtrans, not the cabinet: a `POST` with `order_id` (ours), `transaction_status`, `status_code`, `gross_amount` and `signature_key` (SHA-512 with the server key) | plain `OK` | `401` bad signature, `405` not POST, `500` unexpected |
 | `startSession` | `order_id`, `machine_id`, `adventure_id`, `game_id` | `session_id`, `adventure_id`, `game_id`, `status: "playing"`, `runs_left` | `400` invalid input or unknown adventure or game, `403` machine does not match the order, `404` order not found, `409` order is not paid or has no runs left |
 | `submitScore` | `session_id`, `raw_score` (integer, 0 to 100,000,000) | `session_id`, `raw_score` | `400` invalid input, `404` session not found, `409` session already submitted |
 | `getLeaderboard` | `adventure_id`, `game_id`, optional `period` (`daily`, `weekly`, `monthly` default, `all_time`), optional `limit` (1 to 50, default 10: the most entries returned) | `adventure_id`, `game_id`, `period`, `entries` of `rank`, `player_name`, `raw_score` | `400` invalid input |
@@ -332,7 +332,7 @@ A new game is added to the platform when it:
 
 | Decision | Notes |
 |---|---|
-| Midtrans production | Sandbox first; production needs its own credentials, notification URL and IP allow-listing |
+| Midtrans production / BI-SNAP | Core API sandbox first (BI-SNAP credentials were refused for the sandbox account); production needs its own credentials, notification URL and IP allow-listing |
 | Recipients of the 80% | Who receives the shared money, and how it is paid out (not decided; it is for people in need) |
 | Recovery mid-session | A cabinet that loses power after `startSession` leaves a `playing` session and a consumed order; whether that player is refunded or replays is undecided |
 | Leaderboard details | Equal scores are unordered; the camera option is not designed; the payer name is typed, not verified |
