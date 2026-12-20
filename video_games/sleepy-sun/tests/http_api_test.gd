@@ -392,8 +392,8 @@ func _test_the_api_autoload() -> void:
 	remove_child(_api)
 	api.set_client(_api)  # takes ownership of the HttpApi
 	_api = null
-	_check(not api._monitor.is_stopped() and is_equal_approx(api._monitor.wait_time, 20.0),
-			"the real client is pinged every 20 s")
+	_check(not api._monitor.is_stopped() and is_equal_approx(api._monitor.wait_time, 120.0),
+			"the real client is pinged every 120 s")
 	var changes: Array[bool] = []
 	api.online_changed.connect(func(now: bool) -> void: changes.append(now))
 	var transport: FakeTransport = api.client.transport

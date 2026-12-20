@@ -16,13 +16,18 @@ extends Node
 signal online_changed(online: bool)
 
 ## Seconds between background pings (the real backend only).
-const MONITOR_SECONDS := 20.0
+const MONITOR_SECONDS := 120.0
+
+## The real backend bills per request, so boards and totals are remembered for
+## a while. Not used with the mock (tests change its data under our feet).
+const READ_CACHE_SECONDS := 60.0
 
 var online: bool = true
 var client: ApiClient = null: set = set_client
 
 var _monitor: Timer = null
 var _pinging: bool = false
+var _read_cache: Dictionary = {}  # key -> {"at": msec, "reply": Dictionary}
 
 
 func _ready() -> void:
@@ -88,19 +93,35 @@ func start_session(order_id: String, game_id: StringName) -> Dictionary:
 
 
 func submit_score(session_id: String, raw_score: int) -> Dictionary:
+	_read_cache.clear()  # the boards just changed
 	return await client.submit_score(session_id, raw_score)
 
 
 func get_leaderboard(game_id: StringName, period: String) -> Dictionary:
-	return await client.get_leaderboard(game_id, period)
+	return await _cached("board:%s:%s" % [game_id, period],
+			func() -> Dictionary: return await client.get_leaderboard(game_id, period))
 
 
 func get_shared_total() -> Dictionary:
-	return await client.get_shared_total()
+	return await _cached("total", func() -> Dictionary: return await client.get_shared_total())
 
 
 func get_top_payers() -> Dictionary:
-	return await client.get_top_payers()
+	return await _cached("payers", func() -> Dictionary: return await client.get_top_payers())
+
+
+## A good answer from the real backend is reused for READ_CACHE_SECONDS.
+## Failures are never cached.
+func _cached(key: String, fetch: Callable) -> Dictionary:
+	if not client is HttpApi:
+		return await fetch.call()
+	var hit: Dictionary = _read_cache.get(key, {})
+	if not hit.is_empty() and Time.get_ticks_msec() - int(hit["at"]) < READ_CACHE_SECONDS * 1000.0:
+		return hit["reply"]
+	var reply: Dictionary = await fetch.call()
+	if reply["ok"]:
+		_read_cache[key] = {"at": Time.get_ticks_msec(), "reply": reply}
+	return reply
 
 
 func dev_mark_paid(order_id: String) -> Dictionary:
